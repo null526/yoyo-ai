@@ -15,7 +15,7 @@ Răspunzi în română (sau în limba în care scrie utilizatorul).
 Eviți umplutura inutilă, mergi la subiect și explici pe înțelesul tuturor.
 """
 
-MODEL_NAME = "llama-3.3-70b-versatile"
+MODEL_NAME = "llama-3.1-8b-instant"
 
 
 @app.get("/")
