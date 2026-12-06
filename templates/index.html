@@ -667,4 +667,69 @@
         input.focus();
       });
 
-      logoutBtn
+      logoutBtn.addEventListener("click", async () => {
+        await fetch("/api/auth/logout", { method: "POST" });
+        window.location.reload();
+      });
+
+      form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const text = input.value.trim();
+        if (!text) return;
+
+        input.value = "";
+        input.disabled = true;
+        btn.disabled = true;
+
+        renderBubble("user", text);
+        const thinkingEl = renderBubble("bot", "Se gândește...");
+
+        try {
+          const res = await fetch("/api/chat", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              message: text,
+              conversation_id: activeConversationId
+            })
+          });
+          const data = await res.json();
+          thinkingEl.remove();
+
+          if (res.status === 401 || (data && data.auth_required)) {
+            window.location.reload();
+            return;
+          }
+
+          if (!res.ok || !data || !data.reply) {
+            renderBubble("bot", "Am întâmpinat o mică întrerupere temporară. Mai încearcă o dată imediat.");
+          } else {
+            renderBubble("bot", data.reply);
+            if (data.conversation && data.conversation.id) {
+              activeConversationId = data.conversation.id;
+              const idx = conversations.findIndex((c) => c.id === activeConversationId);
+              if (idx >= 0) {
+                conversations[idx] = data.conversation;
+                const updatedItem = conversations.splice(idx, 1)[0];
+                conversations.unshift(updatedItem);
+              } else {
+                conversations.unshift(data.conversation);
+              }
+              renderConversationList();
+            }
+          }
+        } catch (err) {
+          thinkingEl.remove();
+          renderBubble("bot", "Conexiunea a durat prea mult. Mai trimite o dată mesajul.");
+        } finally {
+          input.disabled = false;
+          btn.disabled = false;
+          input.focus();
+        }
+      });
+
+      refreshConversationsList();
+    </script>
+  {% endif %}
+</body>
+</html>
