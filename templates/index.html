@@ -8,7 +8,7 @@
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      padding: 24px 16px 32px;
+      padding: 20px 16px 32px;
       font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       background: #0b0f17;
       color: #f3f4f6;
@@ -27,9 +27,116 @@
       z-index: 1000;
       box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
     }
-    .container {
-      max-width: 880px;
-      margin: 28px auto 0;
+    .auth-card {
+      max-width: 460px;
+      margin: 56px auto 0;
+      background: #111827;
+      border: 1px solid #1f2937;
+      border-radius: 18px;
+      padding: 28px 24px;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.42);
+    }
+    .auth-top {
+      text-align: center;
+      margin-bottom: 20px;
+    }
+    .auth-avatar {
+      width: 68px;
+      height: 68px;
+      border-radius: 20px;
+      margin: 0 auto 12px;
+      background: linear-gradient(135deg, #2563eb, #06b6d4);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 10px 26px rgba(37, 99, 235, 0.35);
+    }
+    .auth-avatar svg {
+      width: 42px;
+      height: 42px;
+    }
+    .auth-top h1 {
+      margin: 0 0 6px;
+      font-size: 28px;
+    }
+    .auth-top p {
+      margin: 0;
+      color: #9ca3af;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+    .tabs-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      background: #0b0f17;
+      padding: 5px;
+      border-radius: 12px;
+      margin-bottom: 18px;
+      border: 1px solid #1f2937;
+    }
+    .tab-btn {
+      padding: 10px;
+      border: none;
+      border-radius: 9px;
+      background: transparent;
+      color: #9ca3af;
+      font-weight: 600;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: #2563eb;
+      color: #ffffff;
+    }
+    .field {
+      margin-bottom: 14px;
+    }
+    .field label {
+      display: block;
+      margin-bottom: 6px;
+      font-size: 13px;
+      color: #cbd5e1;
+    }
+    .field input {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 10px;
+      border: 1px solid #374151;
+      background: #0b0f17;
+      color: #f9fafb;
+      font-size: 15px;
+    }
+    .field input:focus {
+      outline: none;
+      border-color: #3b82f6;
+    }
+    .auth-submit {
+      width: 100%;
+      padding: 13px;
+      border-radius: 11px;
+      border: none;
+      background: #2563eb;
+      color: #ffffff;
+      font-weight: 600;
+      font-size: 15px;
+      cursor: pointer;
+      margin-top: 4px;
+    }
+    .auth-submit:hover:not(:disabled) {
+      background: #1d4ed8;
+    }
+    .auth-feedback {
+      margin-top: 12px;
+      font-size: 13px;
+      color: #fca5a5;
+      min-height: 18px;
+      text-align: center;
+    }
+
+    .app-shell {
+      max-width: 1120px;
+      margin: 34px auto 0;
     }
     .header-row {
       display: flex;
@@ -62,31 +169,123 @@
     h1 {
       margin: 0;
       font-size: 28px;
-      letter-spacing: 0.2px;
     }
     .subtitle {
       margin: 4px 0 0;
       color: #9ca3af;
       font-size: 14px;
     }
-    .clear-btn {
+    .actions-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .account-pill {
+      background: #111827;
+      border: 1px solid #263042;
+      padding: 8px 13px;
+      border-radius: 10px;
+      font-size: 13px;
+      color: #e5e7eb;
+    }
+    .btn-secondary {
       background: #1f2937;
       color: #e5e7eb;
       border: 1px solid #374151;
       border-radius: 10px;
-      padding: 9px 14px;
+      padding: 9px 13px;
       cursor: pointer;
       font-size: 13px;
     }
-    .clear-btn:hover {
+    .btn-secondary:hover {
       background: #2b3648;
+    }
+    .workspace-grid {
+      display: grid;
+      grid-template-columns: 280px 1fr;
+      gap: 16px;
+      align-items: stretch;
+    }
+    @media (max-width: 820px) {
+      .workspace-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+    .sidebar {
+      background: #111827;
+      border: 1px solid #1f2937;
+      border-radius: 16px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      max-height: 70vh;
+    }
+    .sidebar-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .sidebar-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: #e2e8f0;
+    }
+    .new-chat-btn {
+      background: #2563eb;
+      color: #ffffff;
+      border: none;
+      border-radius: 9px;
+      padding: 7px 11px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .new-chat-btn:hover {
+      background: #1d4ed8;
+    }
+    .conv-list {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      overflow-y: auto;
+      padding-right: 2px;
+    }
+    .conv-item {
+      text-align: left;
+      width: 100%;
+      background: #182232;
+      border: 1px solid #263349;
+      color: #e5e7eb;
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 13px;
+      cursor: pointer;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .conv-item:hover {
+      background: #202d42;
+    }
+    .conv-item.active {
+      background: #2563eb;
+      border-color: #3b82f6;
+      color: #ffffff;
+      font-weight: 600;
+    }
+    .chat-panel {
+      display: flex;
+      flex-direction: column;
     }
     .chat-box {
       background: #111827;
       border: 1px solid #1f2937;
       border-radius: 16px;
       padding: 18px;
-      height: 62vh;
+      height: 60vh;
       overflow-y: auto;
       display: flex;
       flex-direction: column;
@@ -176,10 +375,10 @@
 <body>
   <div class="founder-badge">Fondator: Radut Yanys Andrei</div>
 
-  <div class="container">
-    <div class="header-row">
-      <div class="brand-box">
-        <div class="yoyo-avatar" aria-hidden="true">
+  {% if not user %}
+    <div class="auth-card">
+      <div class="auth-top">
+        <div class="auth-avatar" aria-hidden="true">
           <svg viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
             <circle cx="18" cy="18" r="13" stroke="white" stroke-width="2.5" />
             <circle cx="13.5" cy="16" r="2.2" fill="white" />
@@ -187,165 +386,285 @@
             <path d="M12.5 22C14 24.2 15.8 25.2 18 25.2C20.2 25.2 22 24.2 23.5 22" stroke="white" stroke-width="2.4" stroke-linecap="round" />
           </svg>
         </div>
-        <div>
-          <h1>yoyoAI</h1>
-          <p class="subtitle">Asistentul tău conversațional rapid, prietenos și direct.</p>
-        </div>
+        <h1>yoyoAI</h1>
+        <p>Creează un cont de tip nume@yoyoai.com sau conectează-te ca să îți păstrezi istoricul conversațiilor.</p>
       </div>
-      <button id="clear-btn" class="clear-btn" type="button">Șterge chat-ul</button>
+
+      <div class="tabs-row">
+        <button id="tab-register" class="tab-btn active" type="button">Creează cont</button>
+        <button id="tab-login" class="tab-btn" type="button">Autentificare</button>
+      </div>
+
+      <form id="auth-form">
+        <div class="field" id="name-field">
+          <label for="auth-name">Numele tău</label>
+          <input id="auth-name" type="text" placeholder="Ex: Andrei" autocomplete="name" />
+        </div>
+
+        <div class="field">
+          <label for="auth-email">Contul tău (@yoyoai.com)</label>
+          <input
+            id="auth-email"
+            type="text"
+            placeholder="ex: nume@yoyoai.com"
+            autocomplete="username"
+            required
+          />
+        </div>
+
+        <div class="field">
+          <label for="auth-password">Parola</label>
+          <input
+            id="auth-password"
+            type="password"
+            placeholder="Introdu parola"
+            autocomplete="current-password"
+            required
+          />
+        </div>
+
+        <button id="auth-submit" class="auth-submit" type="submit">Creează contul</button>
+        <div id="auth-feedback" class="auth-feedback"></div>
+      </form>
     </div>
 
-    <div id="chat-box" class="chat-box"></div>
+    <script>
+      let mode = "register";
+      const tabRegister = document.getElementById("tab-register");
+      const tabLogin = document.getElementById("tab-login");
+      const nameField = document.getElementById("name-field");
+      const authName = document.getElementById("auth-name");
+      const authEmail = document.getElementById("auth-email");
+      const authPassword = document.getElementById("auth-password");
+      const authSubmit = document.getElementById("auth-submit");
+      const authFeedback = document.getElementById("auth-feedback");
+      const authForm = document.getElementById("auth-form");
 
-    <form id="chat-form" class="input-row">
-      <input
-        id="prompt-input"
-        type="text"
-        placeholder="Scrie un mesaj pentru yoyoAI..."
-        autocomplete="off"
-        required
-      />
-      <button id="send-btn" type="submit">Trimite</button>
-    </form>
-  </div>
-
-  <script>
-    const STORAGE_KEY = "yoyoai_chat_history_v2";
-    const WELCOME_MSG = "Salut! Sunt yoyoAI. Cu ce te pot ajuta azi?";
-
-    const chatBox = document.getElementById("chat-box");
-    const form = document.getElementById("chat-form");
-    const input = document.getElementById("prompt-input");
-    const btn = document.getElementById("send-btn");
-    const clearBtn = document.getElementById("clear-btn");
-
-    let history = [];
-
-    function cleanText(rawText) {
-      let t = String(rawText || "");
-      t = t.replace(/\*\*/g, "").replace(/##+/g, "").replace(/---+/g, "");
-      t = t.replace(/([A-Za-zĂÂÎȘȚăâîșț0-9]+)[-–—]([A-Za-zĂÂÎȘȚăâîșț0-9]+)/g, "$1 $2");
-      t = t.replace(/\s*[-–—]+\s*/g, " ");
-      t = t.replace(/[ \t]{2,}/g, " ");
-      t = t.replace(/\n{3,}/g, "\n\n");
-      return t.trim();
-    }
-
-    function createMiniAvatar() {
-      const wrap = document.createElement("div");
-      wrap.className = "mini-avatar";
-      wrap.innerHTML = `
-        <svg viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <circle cx="18" cy="18" r="13" stroke="white" stroke-width="2.5" />
-          <circle cx="13.5" cy="16" r="2.2" fill="white" />
-          <circle cx="22.5" cy="16" r="2.2" fill="white" />
-          <path d="M12.5 22C14 24.2 15.8 25.2 18 25.2C20.2 25.2 22 24.2 23.5 22" stroke="white" stroke-width="2.4" stroke-linecap="round" />
-        </svg>
-      `;
-      return wrap;
-    }
-
-    function saveHistory() {
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(history));
-      } catch (e) {}
-    }
-
-    function renderBubble(type, content) {
-      const displayText = type === "bot" ? cleanText(content) : String(content || "");
-      const row = document.createElement("div");
-      row.className = `msg-row ${type}`;
-
-      if (type === "bot") {
-        row.appendChild(createMiniAvatar());
+      function setMode(nextMode) {
+        mode = nextMode;
+        authFeedback.textContent = "";
+        if (mode === "register") {
+          tabRegister.classList.add("active");
+          tabLogin.classList.remove("active");
+          nameField.style.display = "block";
+          authSubmit.textContent = "Creează contul";
+          authPassword.setAttribute("autocomplete", "new-password");
+        } else {
+          tabLogin.classList.add("active");
+          tabRegister.classList.remove("active");
+          nameField.style.display = "none";
+          authSubmit.textContent = "Intră în cont";
+          authPassword.setAttribute("autocomplete", "current-password");
+        }
       }
 
-      const bubble = document.createElement("div");
-      bubble.className = `msg ${type}`;
-      bubble.textContent = displayText;
-      row.appendChild(bubble);
+      tabRegister.addEventListener("click", () => setMode("register"));
+      tabLogin.addEventListener("click", () => setMode("login"));
 
-      chatBox.appendChild(row);
-      chatBox.scrollTop = chatBox.scrollHeight;
-      return row;
-    }
+      authForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        authFeedback.textContent = "";
+        authSubmit.disabled = true;
 
-    function appendMessage(type, content, shouldSave = true) {
-      const finalContent = type === "bot" ? cleanText(content) : String(content || "");
-      const el = renderBubble(type, finalContent);
-      if (shouldSave && (type === "user" || type === "bot")) {
-        history.push({
-          role: type === "user" ? "user" : "assistant",
-          content: finalContent
-        });
-        saveHistory();
-      }
-      return el;
-    }
+        const endpoint = mode === "register" ? "/api/auth/register" : "/api/auth/login";
+        const payload = {
+          email: authEmail.value.trim(),
+          password: authPassword.value,
+          name: authName.value.trim()
+        };
 
-    function loadHistory() {
-      chatBox.innerHTML = "";
-      try {
-        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
-        if (Array.isArray(saved) && saved.length > 0) {
-          history = saved;
-          saved.forEach((item) => {
-            renderBubble(item.role === "user" ? "user" : "bot", item.content);
+        try {
+          const res = await fetch(endpoint, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
           });
+          const data = await res.json();
+          if (!res.ok || !data.ok) {
+            authFeedback.textContent = (data && data.error) || "Nu s-a putut finaliza acțiunea.";
+            authSubmit.disabled = false;
+            return;
+          }
+          window.location.reload();
+        } catch (err) {
+          authFeedback.textContent = "A apărut o problemă de conexiune. Mai încearcă o dată.";
+          authSubmit.disabled = false;
+        }
+      });
+    </script>
+  {% else %}
+    <div class="app-shell">
+      <div class="header-row">
+        <div class="brand-box">
+          <div class="yoyo-avatar" aria-hidden="true">
+            <svg viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <circle cx="18" cy="18" r="13" stroke="white" stroke-width="2.5" />
+              <circle cx="13.5" cy="16" r="2.2" fill="white" />
+              <circle cx="22.5" cy="16" r="2.2" fill="white" />
+              <path d="M12.5 22C14 24.2 15.8 25.2 18 25.2C20.2 25.2 22 24.2 23.5 22" stroke="white" stroke-width="2.4" stroke-linecap="round" />
+            </svg>
+          </div>
+          <div>
+            <h1>yoyoAI</h1>
+            <p class="subtitle">Asistentul tău conversațional rapid, prietenos și direct.</p>
+          </div>
+        </div>
+
+        <div class="actions-row">
+          <div class="account-pill">{{ user.email }}</div>
+          <button id="logout-btn" class="btn-secondary" type="button">Ieși din cont</button>
+        </div>
+      </div>
+
+      <div class="workspace-grid">
+        <aside class="sidebar">
+          <div class="sidebar-top">
+            <span class="sidebar-title">Conversații vechi</span>
+            <button id="new-chat-btn" class="new-chat-btn" type="button">+ Chat nou</button>
+          </div>
+          <div id="conv-list" class="conv-list"></div>
+        </aside>
+
+        <section class="chat-panel">
+          <div id="chat-box" class="chat-box"></div>
+
+          <form id="chat-form" class="input-row">
+            <input
+              id="prompt-input"
+              type="text"
+              placeholder="Scrie un mesaj pentru yoyoAI..."
+              autocomplete="off"
+              required
+            />
+            <button id="send-btn" type="submit">Trimite</button>
+          </form>
+        </section>
+      </div>
+    </div>
+
+    <script>
+      const WELCOME_MSG = {{ welcome_msg | tojson }};
+
+      const chatBox = document.getElementById("chat-box");
+      const convList = document.getElementById("conv-list");
+      const newChatBtn = document.getElementById("new-chat-btn");
+      const logoutBtn = document.getElementById("logout-btn");
+      const form = document.getElementById("chat-form");
+      const input = document.getElementById("prompt-input");
+      const btn = document.getElementById("send-btn");
+
+      let conversations = [];
+      let activeConversationId = null;
+
+      function cleanText(rawText) {
+        let t = String(rawText || "");
+        t = t.replace(/\*\*/g, "").replace(/##+/g, "").replace(/---+/g, "");
+        t = t.replace(/([A-Za-zĂÂÎȘȚăâîșț0-9]+)[-–—]([A-Za-zĂÂÎȘȚăâîșț0-9]+)/g, "$1 $2");
+        t = t.replace(/\s*[-–—]+\s*/g, " ");
+        t = t.replace(/[ \t]{2,}/g, " ");
+        t = t.replace(/\n{3,}/g, "\n\n");
+        return t.trim();
+      }
+
+      function createMiniAvatar() {
+        const wrap = document.createElement("div");
+        wrap.className = "mini-avatar";
+        wrap.innerHTML = `
+          <svg viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="18" cy="18" r="13" stroke="white" stroke-width="2.5" />
+            <circle cx="13.5" cy="16" r="2.2" fill="white" />
+            <circle cx="22.5" cy="16" r="2.2" fill="white" />
+            <path d="M12.5 22C14 24.2 15.8 25.2 18 25.2C20.2 25.2 22 24.2 23.5 22" stroke="white" stroke-width="2.4" stroke-linecap="round" />
+          </svg>
+        `;
+        return wrap;
+      }
+
+      function renderBubble(type, content) {
+        const displayText = type === "bot" ? cleanText(content) : String(content || "");
+        const row = document.createElement("div");
+        row.className = `msg-row ${type}`;
+
+        if (type === "bot") {
+          row.appendChild(createMiniAvatar());
+        }
+
+        const bubble = document.createElement("div");
+        bubble.className = `msg ${type}`;
+        bubble.textContent = displayText;
+        row.appendChild(bubble);
+
+        chatBox.appendChild(row);
+        chatBox.scrollTop = chatBox.scrollHeight;
+        return row;
+      }
+
+      function renderMessages(messages) {
+        chatBox.innerHTML = "";
+        if (!Array.isArray(messages) || messages.length === 0) {
+          renderBubble("bot", WELCOME_MSG);
           return;
         }
-      } catch (e) {}
-      history = [];
-      renderBubble("bot", WELCOME_MSG);
-    }
-
-    clearBtn.addEventListener("click", () => {
-      localStorage.removeItem(STORAGE_KEY);
-      loadHistory();
-      input.focus();
-    });
-
-    form.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const text = input.value.trim();
-      if (!text) return;
-
-      input.value = "";
-      input.disabled = true;
-      btn.disabled = true;
-
-      appendMessage("user", text, true);
-      const thinkingEl = renderBubble("bot", "Se gândește...");
-
-      try {
-        const res = await fetch("/api/chat", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ message: text, history })
+        messages.forEach((m) => {
+          renderBubble(m.role === "user" ? "user" : "bot", m.content);
         });
-        const data = await res.json();
-        thinkingEl.remove();
-
-        if (!res.ok || !data || !data.reply) {
-          history.pop();
-          saveHistory();
-          appendMessage("bot", "Am întâmpinat o mică întrerupere temporară. Mai încearcă o dată imediat.", false);
-        } else {
-          appendMessage("bot", data.reply, true);
-        }
-      } catch (err) {
-        thinkingEl.remove();
-        history.pop();
-        saveHistory();
-        appendMessage("bot", "Conexiunea a durat prea mult. Mai trimite o dată mesajul.", false);
-      } finally {
-        input.disabled = false;
-        btn.disabled = false;
-        input.focus();
       }
-    });
 
-    loadHistory();
-  </script>
-</body>
-</html>
+      function renderConversationList() {
+        convList.innerHTML = "";
+        conversations.forEach((c) => {
+          const item = document.createElement("button");
+          item.type = "button";
+          item.className = "conv-item" + (c.id === activeConversationId ? " active" : "");
+          item.textContent = c.title || "Conversație nouă";
+          item.title = c.title || "Conversație nouă";
+          item.addEventListener("click", () => openConversation(c.id));
+          convList.appendChild(item);
+        });
+      }
+
+      async function openConversation(convId) {
+        const res = await fetch(`/api/conversations/${convId}`);
+        if (res.status === 401) {
+          window.location.reload();
+          return;
+        }
+        if (!res.ok) return;
+        const data = await res.json();
+        activeConversationId = data.conversation.id;
+        renderConversationList();
+        renderMessages(data.messages || []);
+      }
+
+      async function refreshConversationsList() {
+        const res = await fetch("/api/conversations");
+        if (res.status === 401) {
+          window.location.reload();
+          return;
+        }
+        if (!res.ok) return;
+        const data = await res.json();
+        conversations = data.conversations || [];
+        if (data.active_conversation) {
+          activeConversationId = data.active_conversation.id;
+        }
+        renderConversationList();
+        renderMessages(data.messages || []);
+      }
+
+      newChatBtn.addEventListener("click", async () => {
+        const res = await fetch("/api/conversations", { method: "POST" });
+        if (res.status === 401) {
+          window.location.reload();
+          return;
+        }
+        if (!res.ok) return;
+        const data = await res.json();
+        activeConversationId = data.conversation.id;
+        conversations.unshift(data.conversation);
+        renderConversationList();
+        renderMessages([]);
+        input.focus();
+      });
+
+      logoutBtn
