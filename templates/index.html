@@ -98,6 +98,7 @@
       margin-top: 4px;
     }
     .auth-submit:hover:not(:disabled) { background: #1d4ed8; }
+    .auth-submit:disabled { opacity: 0.65; cursor: not-allowed; }
     .auth-feedback {
       margin-top: 12px;
       font-size: 13px;
@@ -105,6 +106,7 @@
       min-height: 18px;
       text-align: center;
     }
+    .auth-feedback.info { color: #93c5fd; }
     .app-shell { max-width: 1120px; margin: 34px auto 0; }
     .header-row {
       display: flex;
@@ -393,10 +395,20 @@
     let conversations = [];
     let activeConversationId = null;
 
+    function setFeedback(msg, isInfo = false) {
+      authFeedback.textContent = msg || "";
+      if (isInfo) {
+        authFeedback.classList.add("info");
+      } else {
+        authFeedback.classList.remove("info");
+      }
+    }
+
     function showAuthScreen() {
       appView.classList.add("hidden");
       authView.classList.remove("hidden");
       authSubmit.disabled = false;
+      authSubmit.textContent = mode === "register" ? "Creează contul" : "Autentificare";
     }
 
     function showAppScreen(user) {
@@ -407,7 +419,7 @@
 
     function setMode(nextMode) {
       mode = nextMode;
-      authFeedback.textContent = "";
+      setFeedback("");
       if (mode === "register") {
         tabRegister.classList.add("active");
         tabLogin.classList.remove("active");
@@ -418,7 +430,7 @@
         tabLogin.classList.add("active");
         tabRegister.classList.remove("active");
         nameField.style.display = "none";
-        authSubmit.textContent = "Intră în cont";
+        authSubmit.textContent = "Autentificare";
         authPassword.setAttribute("autocomplete", "current-password");
       }
     }
@@ -428,14 +440,24 @@
 
     authForm.addEventListener("submit", async (e) => {
       e.preventDefault();
-      authFeedback.textContent = "";
+      const emailVal = authEmail.value.trim();
+      const passwordVal = authPassword.value;
+      const nameVal = authName.value.trim();
+
+      if (!emailVal || !passwordVal) {
+        setFeedback("Completează adresa și parola.");
+        return;
+      }
+
       authSubmit.disabled = true;
+      authSubmit.textContent = mode === "register" ? "Se creează contul..." : "Se autentifică...";
+      setFeedback("Se conectează la server...", true);
 
       const endpoint = mode === "register" ? "/api/auth/register" : "/api/auth/login";
       const payload = {
-        email: authEmail.value.trim(),
-        password: authPassword.value,
-        name: authName.value.trim()
+        email: emailVal,
+        password: passwordVal,
+        name: nameVal
       };
 
       try {
@@ -444,16 +466,27 @@
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload)
         });
-        const data = await res.json();
-        if (!res.ok || !data.ok) {
-          authFeedback.textContent = (data && data.error) || "Nu s-a putut finaliza acțiunea.";
+
+        let data = null;
+        try {
+          data = await res.json();
+        } catch (parseErr) {
+          data = null;
+        }
+
+        if (!res.ok || !data || !data.ok) {
+          setFeedback((data && data.error) || `Eroare (${res.status}). Verifică datele introduse.`);
           authSubmit.disabled = false;
+          authSubmit.textContent = mode === "register" ? "Creează contul" : "Autentificare";
           return;
         }
+
+        setFeedback("");
         await bootSession();
       } catch (err) {
-        authFeedback.textContent = "A apărut o problemă de conexiune. Mai încearcă o dată.";
+        setFeedback("Nu s-a putut contacta serverul. Verifică conexiunea și încearcă din nou.");
         authSubmit.disabled = false;
+        authSubmit.textContent = mode === "register" ? "Creează contul" : "Autentificare";
       }
     });
 
@@ -503,4 +536,141 @@
     function renderMessages(messages) {
       chatBox.innerHTML = "";
       if (!Array.isArray(messages) || messages.length === 0) {
-        renderBubble("bot", WELCOME_
+        renderBubble("bot", WELCOME_MSG);
+        return;
+      }
+      messages.forEach((m) => {
+        renderBubble(m.role === "user" ? "user" : "bot", m.content);
+      });
+    }
+
+    function renderConversationList() {
+      convList.innerHTML = "";
+      conversations.forEach((c) => {
+        const item = document.createElement("button");
+        item.type = "button";
+        item.className = "conv-item" + (c.id === activeConversationId ? " active" : "");
+        item.textContent = c.title || "Conversație nouă";
+        item.title = c.title || "Conversație nouă";
+        item.addEventListener("click", () => openConversation(c.id));
+        convList.appendChild(item);
+      });
+    }
+
+    async function openConversation(convId) {
+      const res = await fetch(`/api/conversations/${convId}`);
+      if (res.status === 401) {
+        showAuthScreen();
+        return;
+      }
+      if (!res.ok) return;
+      const data = await res.json();
+      activeConversationId = data.conversation.id;
+      renderConversationList();
+      renderMessages(data.messages || []);
+    }
+
+    async function bootSession() {
+      try {
+        const res = await fetch("/api/conversations");
+        if (res.status === 401) {
+          showAuthScreen();
+          return;
+        }
+        if (!res.ok) {
+          showAuthScreen();
+          return;
+        }
+        const data = await res.json();
+        showAppScreen(data.user || null);
+        conversations = data.conversations || [];
+        if (data.active_conversation) {
+          activeConversationId = data.active_conversation.id;
+        }
+        renderConversationList();
+        renderMessages(data.messages || []);
+      } catch (err) {
+        showAuthScreen();
+      }
+    }
+
+    newChatBtn.addEventListener("click", async () => {
+      const res = await fetch("/api/conversations", { method: "POST" });
+      if (res.status === 401) {
+        showAuthScreen();
+        return;
+      }
+      if (!res.ok) return;
+      const data = await res.json();
+      activeConversationId = data.conversation.id;
+      conversations.unshift(data.conversation);
+      renderConversationList();
+      renderMessages([]);
+      input.focus();
+    });
+
+    logoutBtn.addEventListener("click", async () => {
+      await fetch("/api/auth/logout", { method: "POST" });
+      showAuthScreen();
+    });
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const text = input.value.trim();
+      if (!text) return;
+
+      input.value = "";
+      input.disabled = true;
+      btn.disabled = true;
+
+      renderBubble("user", text);
+      const thinkingEl = renderBubble("bot", "Se gândește...");
+
+      try {
+        const res = await fetch("/api/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            message: text,
+            conversation_id: activeConversationId
+          })
+        });
+        const data = await res.json();
+        thinkingEl.remove();
+
+        if (res.status === 401 || (data && data.auth_required)) {
+          showAuthScreen();
+          return;
+        }
+
+        if (!res.ok || !data || !data.reply) {
+          renderBubble("bot", "Am întâmpinat o mică întrerupere temporară. Mai încearcă o dată imediat.");
+        } else {
+          renderBubble("bot", data.reply);
+          if (data.conversation && data.conversation.id) {
+            activeConversationId = data.conversation.id;
+            const idx = conversations.findIndex((c) => c.id === activeConversationId);
+            if (idx >= 0) {
+              conversations[idx] = data.conversation;
+              const updatedItem = conversations.splice(idx, 1)[0];
+              conversations.unshift(updatedItem);
+            } else {
+              conversations.unshift(data.conversation);
+            }
+            renderConversationList();
+          }
+        }
+      } catch (err) {
+        thinkingEl.remove();
+        renderBubble("bot", "Conexiunea a durat prea mult. Mai trimite o dată mesajul.");
+      } finally {
+        input.disabled = false;
+        btn.disabled = false;
+        input.focus();
+      }
+    });
+
+    bootSession();
+  </script>
+</body>
+</html>
