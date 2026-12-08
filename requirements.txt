@@ -1,3 +1,6 @@
-flask
-openai
-gunicorn
+flask>=3.0.0
+gunicorn>=22.0.0
+openai>=1.40.0
+werkzeug>=3.0.0
+requests>=2.31.0
+psycopg2-binary>=2.9.9
