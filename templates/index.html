@@ -78,3 +78,1008 @@
       border-radius: 9px;
       background: transparent;
       color: #9ca3af;
+      font-weight: 600;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    .tab-btn.active { background: #2563eb; color: #ffffff; }
+    .field { margin-bottom: 14px; }
+    .field label { display: block; margin-bottom: 6px; font-size: 13px; color: #cbd5e1; }
+    .field input, .field textarea {
+      width: 100%;
+      padding: 11px 13px;
+      border-radius: 10px;
+      border: 1px solid #374151;
+      background: #0b0f17;
+      color: #f9fafb;
+      font-size: 14px;
+      font-family: inherit;
+    }
+    .field input:focus, .field textarea:focus { outline: none; border-color: #3b82f6; }
+    .auth-submit {
+      width: 100%;
+      padding: 13px;
+      border-radius: 11px;
+      border: none;
+      background: #2563eb;
+      color: #ffffff;
+      font-weight: 600;
+      font-size: 15px;
+      cursor: pointer;
+      margin-top: 4px;
+    }
+    .auth-submit:hover:not(:disabled) { background: #1d4ed8; }
+    .auth-submit:disabled { opacity: 0.65; cursor: not-allowed; }
+    .auth-feedback {
+      margin-top: 12px;
+      font-size: 13px;
+      color: #fca5a5;
+      min-height: 18px;
+      text-align: center;
+      word-break: break-word;
+    }
+    .auth-feedback.info { color: #93c5fd; }
+
+    .app-shell { max-width: 1180px; margin: 28px auto 0; }
+    .header-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+    .brand-box { display: flex; align-items: center; gap: 14px; }
+    .yoyo-avatar {
+      width: 56px;
+      height: 56px;
+      border-radius: 16px;
+      background: #101622;
+      border: 1px solid #233249;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .yoyo-avatar svg { width: 40px; height: 40px; }
+    h1 { margin: 0; font-size: 28px; }
+    .subtitle { margin: 4px 0 0; color: #9ca3af; font-size: 14px; }
+    .actions-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .btn-secondary {
+      background: #1f2937;
+      color: #e5e7eb;
+      border: 1px solid #374151;
+      border-radius: 10px;
+      padding: 9px 13px;
+      cursor: pointer;
+      font-size: 13px;
+    }
+    .btn-secondary:hover { background: #2b3648; }
+    .btn-admin {
+      background: #0f766e;
+      color: #ecfdf5;
+      border: 1px solid #2dd4bf;
+      border-radius: 10px;
+      padding: 9px 14px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 700;
+    }
+    .btn-admin:hover { background: #115e59; }
+
+    .workspace-grid {
+      display: grid;
+      grid-template-columns: 280px 1fr;
+      gap: 16px;
+      align-items: start;
+    }
+    @media (max-width: 820px) { .workspace-grid { grid-template-columns: 1fr; } }
+
+    .sidebar {
+      background: #111827;
+      border: 1px solid #1f2937;
+      border-radius: 16px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      max-height: 72vh;
+    }
+    .sidebar-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .sidebar-title { font-size: 14px; font-weight: 600; color: #e2e8f0; }
+    .new-chat-btn {
+      background: #2563eb;
+      color: #ffffff;
+      border: none;
+      border-radius: 9px;
+      padding: 7px 11px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .conv-list {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      overflow-y: auto;
+    }
+    .conv-item-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .conv-item {
+      flex: 1;
+      text-align: left;
+      background: #182232;
+      border: 1px solid #263349;
+      color: #e5e7eb;
+      border-radius: 10px;
+      padding: 9px 11px;
+      font-size: 13px;
+      cursor: pointer;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .conv-item.active {
+      background: #2563eb;
+      border-color: #3b82f6;
+      color: #ffffff;
+      font-weight: 600;
+    }
+    .del-conv-btn {
+      background: #27171c;
+      color: #fca5a5;
+      border: 1px solid #5c262e;
+      border-radius: 8px;
+      padding: 8px 9px;
+      font-size: 12px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .del-conv-btn:hover { background: #451a22; }
+
+    .chat-panel { display: flex; flex-direction: column; }
+    .chat-box {
+      background: #111827;
+      border: 1px solid #1f2937;
+      border-radius: 16px;
+      padding: 18px;
+      height: 58vh;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .msg-row { display: flex; align-items: flex-start; gap: 10px; }
+    .msg-row.user { justify-content: flex-end; }
+    .msg-row.bot { justify-content: flex-start; }
+    .mini-avatar {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: #101622;
+      border: 1px solid #233249;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+    .mini-avatar svg { width: 24px; height: 24px; }
+    .msg {
+      max-width: 82%;
+      padding: 12px 15px;
+      border-radius: 14px;
+      line-height: 1.6;
+      font-size: 15px;
+      white-space: pre-line;
+      word-wrap: break-word;
+    }
+    .msg.user { background: #2563eb; color: #ffffff; }
+    .msg.bot {
+      background: #1b2432;
+      color: #f3f4f6;
+      border: 1px solid #2a3648;
+    }
+    .msg-tag {
+      display: inline-block;
+      margin-bottom: 6px;
+      font-size: 12px;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: rgba(15, 23, 42, 0.55);
+      color: #99f6e4;
+    }
+    .msg-img {
+      display: block;
+      max-width: 340px;
+      max-height: 260px;
+      border-radius: 10px;
+      margin-top: 8px;
+      border: 1px solid #334155;
+    }
+
+    .attach-preview {
+      margin-top: 10px;
+      background: #111827;
+      border: 1px solid #2b384e;
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 13px;
+      color: #99f6e4;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    .input-row { display: flex; gap: 8px; margin-top: 12px; align-items: center; }
+    .attach-btn {
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1px solid #374151;
+      background: #182232;
+      color: #e2e8f0;
+      cursor: pointer;
+      font-size: 14px;
+    }
+    #prompt-input {
+      flex: 1;
+      padding: 13px 15px;
+      border-radius: 12px;
+      border: 1px solid #374151;
+      background: #111827;
+      color: #f9fafb;
+      font-size: 15px;
+    }
+    #send-btn {
+      padding: 13px 20px;
+      border-radius: 12px;
+      border: none;
+      background: #2563eb;
+      color: #ffffff;
+      font-weight: 600;
+      font-size: 15px;
+      cursor: pointer;
+    }
+
+    .admin-panel {
+      margin-top: 18px;
+      background: #111827;
+      border: 1px solid #2dd4bf;
+      border-radius: 16px;
+      padding: 18px;
+    }
+    .admin-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin-top: 14px;
+    }
+    @media (max-width: 860px) { .admin-grid { grid-template-columns: 1fr; } }
+    .admin-box {
+      background: #0b0f17;
+      border: 1px solid #1f2937;
+      border-radius: 12px;
+      padding: 14px;
+    }
+    .admin-list-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 0;
+      border-bottom: 1px solid #1e293b;
+      font-size: 13px;
+    }
+    .btn-danger-sm {
+      background: #7f1d1d;
+      color: #fecaca;
+      border: none;
+      border-radius: 7px;
+      padding: 5px 9px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div id="founder-badge" class="founder-badge hidden">Fondator: Radut Yanys Andrei</div>
+  <div id="announcement-bar" class="announcement-bar hidden"></div>
+
+  <div id="auth-view" class="auth-card">
+    <div class="auth-top">
+      <div class="auth-avatar" aria-hidden="true">
+        <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="yoyoGradAuth" x1="10" y1="10" x2="54" y2="54" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#2dd4bf" />
+              <stop offset="55%" stop-color="#38bdf8" />
+              <stop offset="100%" stop-color="#34d399" />
+            </linearGradient>
+          </defs>
+          <g stroke="url(#yoyoGradAuth)" stroke-width="3.2" stroke-linecap="round">
+            <path d="M32 10C41.5 10 48.5 16.2 48.5 24.5C48.5 27.2 47.8 29.6 46.5 31.6" />
+            <path d="M51.5 25.5C54.2 34.5 49.5 43.8 41.2 46.8C38.6 47.8 36 48 33.6 47.5" />
+            <path d="M41.5 51.2C33.2 55.5 22.8 52.8 18.2 44.8C16.8 42.4 16.1 39.8 16.1 37.3" />
+            <path d="M12.5 38.5C9.8 29.5 14.5 20.2 22.8 17.2C25.4 16.2 28 16 30.4 16.5" />
+          </g>
+          <circle cx="32" cy="32" r="9.5" fill="#132238" stroke="url(#yoyoGradAuth)" stroke-width="2.6" />
+          <circle cx="32" cy="32" r="5.2" stroke="#a5f3fc" stroke-width="1.6" />
+          <circle cx="32" cy="32" r="2.2" fill="#5eead4" />
+        </svg>
+      </div>
+      <h1>yoyoAI</h1>
+      <p>Creează un cont de tip nume@yoyoai.com sau conectează-te ca să îți păstrezi istoricul conversațiilor.</p>
+    </div>
+
+    <div class="tabs-row">
+      <button id="tab-register" class="tab-btn active" type="button">Creează cont</button>
+      <button id="tab-login" class="tab-btn" type="button">Autentificare</button>
+    </div>
+
+    <div id="auth-form">
+      <div class="field" id="name-field">
+        <label for="auth-name">Numele tău</label>
+        <input id="auth-name" type="text" placeholder="Ex: Andrei" autocomplete="name" />
+      </div>
+
+      <div class="field">
+        <label for="auth-email">Contul tău (@yoyoai.com)</label>
+        <input id="auth-email" type="text" placeholder="ex: nume@yoyoai.com" autocomplete="username" />
+      </div>
+
+      <div class="field">
+        <label for="auth-password">Parola</label>
+        <input id="auth-password" type="password" placeholder="Introdu parola" autocomplete="current-password" />
+      </div>
+
+      <button id="auth-submit" class="auth-submit" type="button">Creează contul</button>
+      <div id="auth-feedback" class="auth-feedback"></div>
+    </div>
+  </div>
+
+  <div id="app-view" class="app-shell hidden">
+    <div class="header-row">
+      <div class="brand-box">
+        <div class="yoyo-avatar" aria-hidden="true">
+          <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="yoyoGradHead" x1="10" y1="10" x2="54" y2="54" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#2dd4bf" />
+                <stop offset="55%" stop-color="#38bdf8" />
+                <stop offset="100%" stop-color="#34d399" />
+              </linearGradient>
+            </defs>
+            <g stroke="url(#yoyoGradHead)" stroke-width="3.2" stroke-linecap="round">
+              <path d="M32 10C41.5 10 48.5 16.2 48.5 24.5C48.5 27.2 47.8 29.6 46.5 31.6" />
+              <path d="M51.5 25.5C54.2 34.5 49.5 43.8 41.2 46.8C38.6 47.8 36 48 33.6 47.5" />
+              <path d="M41.5 51.2C33.2 55.5 22.8 52.8 18.2 44.8C16.8 42.4 16.1 39.8 16.1 37.3" />
+              <path d="M12.5 38.5C9.8 29.5 14.5 20.2 22.8 17.2C25.4 16.2 28 16 30.4 16.5" />
+            </g>
+            <circle cx="32" cy="32" r="9.5" fill="#132238" stroke="url(#yoyoGradHead)" stroke-width="2.6" />
+            <circle cx="32" cy="32" r="5.2" stroke="#a5f3fc" stroke-width="1.6" />
+            <circle cx="32" cy="32" r="2.2" fill="#5eead4" />
+          </svg>
+        </div>
+        <div>
+          <h1>yoyoAI</h1>
+          <p class="subtitle">Căutare net/Wikipedia/YouTube, imagini, fișiere și istoric salvat.</p>
+        </div>
+      </div>
+
+      <div class="actions-row">
+        <button id="admin-toggle-btn" class="btn-admin hidden" type="button">[ ADMIN ]</button>
+        <button id="logout-btn" class="btn-secondary" type="button">Ieși din cont</button>
+      </div>
+    </div>
+
+    <div class="workspace-grid">
+      <aside class="sidebar">
+        <div class="sidebar-top">
+          <span class="sidebar-title">Conversații vechi</span>
+          <button id="new-chat-btn" class="new-chat-btn" type="button">+ Chat nou</button>
+        </div>
+        <div id="conv-list" class="conv-list"></div>
+      </aside>
+
+      <section class="chat-panel">
+        <div id="chat-box" class="chat-box"></div>
+
+        <div id="attach-preview" class="attach-preview hidden">
+          <span id="attach-label"></span>
+          <button id="clear-attach-btn" class="btn-secondary" type="button">Scoate</button>
+        </div>
+
+        <form id="chat-form" class="input-row" action="javascript:void(0);" method="post">
+          <input id="file-input" type="file" class="hidden" accept="image/*,.txt,.md,.csv,.json,.py,.html,.log" />
+          <button id="attach-btn" class="attach-btn" type="button" title="Atașează poză sau fișier">📎</button>
+          <input id="prompt-input" type="text" placeholder="Scrie un mesaj, caută pe net/YouTube/Wikipedia sau cere o imagine..." autocomplete="off" />
+          <button id="send-btn" type="submit">Trimite</button>
+        </form>
+      </section>
+    </div>
+
+    <div id="admin-panel" class="admin-panel hidden">
+      <h2 style="margin:0 0 8px;color:#5eead4;">Panou [ ADMIN ] — Fondator</h2>
+      <div class="field">
+        <label for="admin-announcement">Anunț global pe site</label>
+        <input id="admin-announcement" type="text" placeholder="Ex: Bun venit pe yoyoAI!" />
+      </div>
+      <div class="field">
+        <label for="admin-welcome">Mesaj de bun venit</label>
+        <input id="admin-welcome" type="text" />
+      </div>
+      <div class="field">
+        <label for="admin-prompt">Instrucțiune sistem yoyoAI</label>
+        <textarea id="admin-prompt" rows="3"></textarea>
+      </div>
+      <button id="save-admin-settings-btn" class="new-chat-btn" type="button">Salvează setările</button>
+      <span id="admin-save-status" style="margin-left:10px;font-size:13px;color:#a7f3d0;"></span>
+
+      <div class="admin-grid">
+        <div class="admin-box">
+          <h3 style="margin:0 0 8px;font-size:15px;">Conturi utilizatori</h3>
+          <div id="admin-users-list"></div>
+        </div>
+        <div class="admin-box">
+          <h3 style="margin:0 0 8px;font-size:15px;">Conversații recente</h3>
+          <div id="admin-convs-list"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      let WELCOME_MSG = "Salut! Sunt yoyoAI. Cu ce te pot ajuta azi?";
+
+      const founderBadge = document.getElementById("founder-badge");
+      const announcementBar = document.getElementById("announcement-bar");
+      const authView = document.getElementById("auth-view");
+      const appView = document.getElementById("app-view");
+
+      let mode = "register";
+      const tabRegister = document.getElementById("tab-register");
+      const tabLogin = document.getElementById("tab-login");
+      const nameField = document.getElementById("name-field");
+      const authName = document.getElementById("auth-name");
+      const authEmail = document.getElementById("auth-email");
+      const authPassword = document.getElementById("auth-password");
+      const authSubmit = document.getElementById("auth-submit");
+      const authFeedback = document.getElementById("auth-feedback");
+
+      const adminToggleBtn = document.getElementById("admin-toggle-btn");
+      const adminPanel = document.getElementById("admin-panel");
+      const adminAnnouncement = document.getElementById("admin-announcement");
+      const adminWelcome = document.getElementById("admin-welcome");
+      const adminPrompt = document.getElementById("admin-prompt");
+      const saveAdminSettingsBtn = document.getElementById("save-admin-settings-btn");
+      const adminSaveStatus = document.getElementById("admin-save-status");
+      const adminUsersList = document.getElementById("admin-users-list");
+      const adminConvsList = document.getElementById("admin-convs-list");
+
+      const chatBox = document.getElementById("chat-box");
+      const convList = document.getElementById("conv-list");
+      const newChatBtn = document.getElementById("new-chat-btn");
+      const logoutBtn = document.getElementById("logout-btn");
+      const form = document.getElementById("chat-form");
+      const input = document.getElementById("prompt-input");
+      const btn = document.getElementById("send-btn");
+      const attachBtn = document.getElementById("attach-btn");
+      const fileInput = document.getElementById("file-input");
+      const attachPreview = document.getElementById("attach-preview");
+      const attachLabel = document.getElementById("attach-label");
+      const clearAttachBtn = document.getElementById("clear-attach-btn");
+
+      let conversations = [];
+      let activeConversationId = null;
+      let pendingAttachmentName = "";
+      let pendingAttachmentText = "";
+      let pendingImageData = "";
+      let isSubmittingAuth = false;
+
+      function applyAnnouncement(text) {
+        if (!announcementBar) return;
+        if (text && text.trim()) {
+          announcementBar.textContent = text.trim();
+          announcementBar.classList.remove("hidden");
+        } else {
+          announcementBar.textContent = "";
+          announcementBar.classList.add("hidden");
+        }
+      }
+
+      function setFeedback(msg, isInfo = false) {
+        if (!authFeedback) return;
+        authFeedback.textContent = msg || "";
+        authFeedback.classList.toggle("info", Boolean(isInfo));
+      }
+
+      function resetAuthButton() {
+        isSubmittingAuth = false;
+        authSubmit.disabled = false;
+        authSubmit.textContent = mode === "register" ? "Creează contul" : "Autentificare";
+      }
+
+      function showAuthScreen() {
+        appView.classList.add("hidden");
+        founderBadge.classList.add("hidden");
+        adminToggleBtn.classList.add("hidden");
+        adminPanel.classList.add("hidden");
+        authView.classList.remove("hidden");
+        resetAuthButton();
+      }
+
+      function showAppScreen(user) {
+        authView.classList.add("hidden");
+        appView.classList.remove("hidden");
+        const isFounder = Boolean(user && user.is_founder);
+        founderBadge.classList.toggle("hidden", !isFounder);
+        adminToggleBtn.classList.toggle("hidden", !isFounder);
+        if (!isFounder) {
+          adminPanel.classList.add("hidden");
+        }
+      }
+
+      function setMode(nextMode) {
+        mode = nextMode;
+        setFeedback("");
+        resetAuthButton();
+        if (mode === "register") {
+          tabRegister.classList.add("active");
+          tabLogin.classList.remove("active");
+          nameField.style.display = "block";
+          authPassword.setAttribute("autocomplete", "new-password");
+        } else {
+          tabLogin.classList.add("active");
+          tabRegister.classList.remove("active");
+          nameField.style.display = "none";
+          authPassword.setAttribute("autocomplete", "current-password");
+        }
+      }
+
+      tabRegister.addEventListener("click", () => setMode("register"));
+      tabLogin.addEventListener("click", () => setMode("login"));
+
+      async function handleAuthSubmit() {
+        if (isSubmittingAuth) return;
+
+        const emailVal = (authEmail.value || "").trim();
+        const passwordVal = authPassword.value || "";
+        const nameVal = (authName.value || "").trim();
+
+        if (!emailVal || !passwordVal) {
+          setFeedback("Completează adresa și parola.");
+          return;
+        }
+
+        isSubmittingAuth = true;
+        authSubmit.disabled = true;
+        authSubmit.textContent = mode === "register" ? "Se creează contul..." : "Se autentifică...";
+        setFeedback("Se conectează la server...", true);
+
+        const endpoint = mode === "register" ? "/api/auth/register" : "/api/auth/login";
+        try {
+          const res = await fetch(endpoint, {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ email: emailVal, password: passwordVal, name: nameVal })
+          });
+          const rawText = await res.text();
+          let data = null;
+          try {
+            data = JSON.parse(rawText);
+          } catch (_) {
+            data = null;
+          }
+
+          if (!res.ok || !data || !data.ok) {
+            const errMsg = (data && data.error) || rawText.slice(0, 140) || `Eroare (${res.status}).`;
+            setFeedback(errMsg);
+            resetAuthButton();
+            return;
+          }
+
+          setFeedback("Autentificare reușită!", true);
+          isSubmittingAuth = false;
+          await bootSession();
+        } catch (err) {
+          setFeedback(`Eroare de conexiune: ${err && err.message ? err.message : "încearcă din nou"}`);
+          resetAuthButton();
+        }
+      }
+
+      authSubmit.addEventListener("click", handleAuthSubmit);
+      authEmail.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          handleAuthSubmit();
+        }
+      });
+      authPassword.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          handleAuthSubmit();
+        }
+      });
+
+      function createMiniAvatar() {
+        const wrap = document.createElement("div");
+        wrap.className = "mini-avatar";
+        wrap.innerHTML = `
+          <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="yoyoGradMsg" x1="10" y1="10" x2="54" y2="54" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#2dd4bf" />
+                <stop offset="55%" stop-color="#38bdf8" />
+                <stop offset="100%" stop-color="#34d399" />
+              </linearGradient>
+            </defs>
+            <g stroke="url(#yoyoGradMsg)" stroke-width="3.2" stroke-linecap="round">
+              <path d="M32 10C41.5 10 48.5 16.2 48.5 24.5C48.5 27.2 47.8 29.6 46.5 31.6" />
+              <path d="M51.5 25.5C54.2 34.5 49.5 43.8 41.2 46.8C38.6 47.8 36 48 33.6 47.5" />
+              <path d="M41.5 51.2C33.2 55.5 22.8 52.8 18.2 44.8C16.8 42.4 16.1 39.8 16.1 37.3" />
+              <path d="M12.5 38.5C9.8 29.5 14.5 20.2 22.8 17.2C25.4 16.2 28 16 30.4 16.5" />
+            </g>
+            <circle cx="32" cy="32" r="9.5" fill="#132238" stroke="url(#yoyoGradMsg)" stroke-width="2.6" />
+            <circle cx="32" cy="32" r="5.2" stroke="#a5f3fc" stroke-width="1.6" />
+            <circle cx="32" cy="32" r="2.2" fill="#5eead4" />
+          </svg>
+        `;
+        return wrap;
+      }
+
+      function renderBubble(type, content, attachmentName = "", imageData = "") {
+        const row = document.createElement("div");
+        row.className = `msg-row ${type}`;
+
+        if (type === "bot") {
+          row.appendChild(createMiniAvatar());
+        }
+
+        const bubble = document.createElement("div");
+        bubble.className = `msg ${type}`;
+
+        if (attachmentName) {
+          const tag = document.createElement("div");
+          tag.className = "msg-tag";
+          tag.textContent = `📎 ${attachmentName}`;
+          bubble.appendChild(tag);
+        }
+
+        const textNode = document.createElement("div");
+        textNode.textContent = String(content || "");
+        bubble.appendChild(textNode);
+
+        if (imageData && (imageData.startsWith("data:image/") || imageData.startsWith("https://"))) {
+          const img = document.createElement("img");
+          img.className = "msg-img";
+          img.src = imageData;
+          img.alt = "Imagine yoyoAI";
+          bubble.appendChild(img);
+        }
+
+        row.appendChild(bubble);
+        chatBox.appendChild(row);
+        chatBox.scrollTop = chatBox.scrollHeight;
+        return row;
+      }
+
+      function renderMessages(messages) {
+        chatBox.innerHTML = "";
+        if (!Array.isArray(messages) || messages.length === 0) {
+          renderBubble("bot", WELCOME_MSG);
+          return;
+        }
+        messages.forEach((m) => {
+          renderBubble(
+            m.role === "user" ? "user" : "bot",
+            m.content,
+            m.attachment_name || "",
+            m.image_data || ""
+          );
+        });
+      }
+
+      function renderConversationList() {
+        convList.innerHTML = "";
+        conversations.forEach((c) => {
+          const row = document.createElement("div");
+          row.className = "conv-item-row";
+
+          const item = document.createElement("button");
+          item.type = "button";
+          item.className = "conv-item" + (c.id === activeConversationId ? " active" : "");
+          item.textContent = c.title || "Conversație nouă";
+          item.title = c.title || "Conversație nouă";
+          item.addEventListener("click", () => openConversation(c.id));
+
+          const delBtn = document.createElement("button");
+          delBtn.type = "button";
+          delBtn.className = "del-conv-btn";
+          delBtn.textContent = "🗑";
+          delBtn.title = "Șterge conversația";
+          delBtn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            deleteConversation(c.id);
+          });
+
+          row.appendChild(item);
+          row.appendChild(delBtn);
+          convList.appendChild(row);
+        });
+      }
+
+      async function openConversation(convId) {
+        const res = await fetch(`/api/conversations/${convId}`, { credentials: "same-origin" });
+        if (res.status === 401) {
+          showAuthScreen();
+          return;
+        }
+        if (!res.ok) return;
+        const data = await res.json();
+        activeConversationId = data.conversation.id;
+        renderConversationList();
+        renderMessages(data.messages || []);
+      }
+
+      async function deleteConversation(convId) {
+        const res = await fetch(`/api/conversations/${convId}`, {
+          method: "DELETE",
+          credentials: "same-origin"
+        });
+        if (res.status === 401) {
+          showAuthScreen();
+          return;
+        }
+        if (!res.ok) return;
+        const data = await res.json();
+        conversations = data.conversations || [];
+        activeConversationId = data.active_conversation ? data.active_conversation.id : null;
+        renderConversationList();
+        renderMessages(data.messages || []);
+      }
+
+      async function bootSession() {
+        try {
+          const res = await fetch("/api/conversations", { credentials: "same-origin" });
+          if (res.status === 401 || !res.ok) {
+            showAuthScreen();
+            return;
+          }
+          const data = await res.json();
+          if (data.welcome_msg) WELCOME_MSG = data.welcome_msg;
+          applyAnnouncement(data.announcement || "");
+          showAppScreen(data.user || null);
+          conversations = data.conversations || [];
+          if (data.active_conversation) {
+            activeConversationId = data.active_conversation.id;
+          }
+          renderConversationList();
+          renderMessages(data.messages || []);
+        } catch (err) {
+          showAuthScreen();
+        }
+      }
+
+      newChatBtn.addEventListener("click", async () => {
+        const res = await fetch("/api/conversations", { method: "POST", credentials: "same-origin" });
+        if (res.status === 401) {
+          showAuthScreen();
+          return;
+        }
+        if (!res.ok) return;
+        const data = await res.json();
+        activeConversationId = data.conversation.id;
+        conversations.unshift(data.conversation);
+        renderConversationList();
+        renderMessages([]);
+        input.focus();
+      });
+
+      logoutBtn.addEventListener("click", async () => {
+        await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" });
+        showAuthScreen();
+      });
+
+      attachBtn.addEventListener("click", () => fileInput.click());
+
+      clearAttachBtn.addEventListener("click", () => {
+        pendingAttachmentName = "";
+        pendingAttachmentText = "";
+        pendingImageData = "";
+        fileInput.value = "";
+        attachPreview.classList.add("hidden");
+      });
+
+      fileInput.addEventListener("change", () => {
+        const file = fileInput.files && fileInput.files[0];
+        if (!file) return;
+        pendingAttachmentName = file.name;
+        pendingAttachmentText = "";
+        pendingImageData = "";
+
+        if (file.type.startsWith("image/")) {
+          const reader = new FileReader();
+          reader.onload = () => {
+            pendingImageData = String(reader.result || "");
+            attachLabel.textContent = `Imagine atașată: ${file.name}`;
+            attachPreview.classList.remove("hidden");
+          };
+          reader.readAsDataURL(file);
+        } else {
+          const reader = new FileReader();
+          reader.onload = () => {
+            pendingAttachmentText = String(reader.result || "");
+            attachLabel.textContent = `Fișier atașat: ${file.name}`;
+            attachPreview.classList.remove("hidden");
+          };
+          reader.readAsText(file);
+        }
+      });
+
+      form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const text = input.value.trim();
+        if (!text && !pendingAttachmentName && !pendingImageData) return;
+
+        const sendText = text || (pendingAttachmentName ? `Analizează ${pendingAttachmentName}` : "Analizează imaginea");
+        const sendAttName = pendingAttachmentName;
+        const sendAttText = pendingAttachmentText;
+        const sendImgData = pendingImageData;
+
+        input.value = "";
+        pendingAttachmentName = "";
+        pendingAttachmentText = "";
+        pendingImageData = "";
+        fileInput.value = "";
+        attachPreview.classList.add("hidden");
+
+        input.disabled = true;
+        btn.disabled = true;
+
+        renderBubble("user", sendText, sendAttName, sendImgData);
+        const thinkingEl = renderBubble("bot", "Se gândește...");
+
+        try {
+          const res = await fetch("/api/chat", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              message: sendText,
+              conversation_id: activeConversationId,
+              attachment_name: sendAttName,
+              attachment_text: sendAttText,
+              image_data: sendImgData
+            })
+          });
+          const data = await res.json().catch(() => null);
+          thinkingEl.remove();
+
+          if (res.status === 401 || (data && data.auth_required)) {
+            showAuthScreen();
+            return;
+          }
+
+          if (!res.ok || !data || !data.reply) {
+            renderBubble("bot", "Am întâmpinat o mică întrerupere temporară. Mai încearcă o dată imediat.");
+          } else {
+            renderBubble("bot", data.reply, "", data.image_data || "");
+            if (data.conversation && data.conversation.id) {
+              activeConversationId = data.conversation.id;
+              const idx = conversations.findIndex((c) => c.id === activeConversationId);
+              if (idx >= 0) {
+                conversations.splice(idx, 1);
+              }
+              conversations.unshift(data.conversation);
+              renderConversationList();
+            }
+          }
+        } catch (err) {
+          thinkingEl.remove();
+          renderBubble("bot", "Conexiunea a durat prea mult. Mai trimite o dată mesajul.");
+        } finally {
+          input.disabled = false;
+          btn.disabled = false;
+          input.focus();
+        }
+      });
+
+      async function loadAdminData() {
+        const res = await fetch("/api/admin/overview", { credentials: "same-origin" });
+        if (!res.ok) return;
+        const data = await res.json();
+
+        if (data.settings) {
+          adminAnnouncement.value = data.settings.announcement || "";
+          adminWelcome.value = data.settings.welcome_msg || "";
+          adminPrompt.value = data.settings.system_prompt || "";
+        }
+
+        adminUsersList.innerHTML = "";
+        (data.users || []).forEach((u) => {
+          const div = document.createElement("div");
+          div.className = "admin-list-item";
+          const span = document.createElement("span");
+          span.textContent = `${u.email} (${u.name}) — ${u.conv_count} chat-uri`;
+          div.appendChild(span);
+
+          if (u.email !== "fondator@yoyoai.com") {
+            const b = document.createElement("button");
+            b.type = "button";
+            b.className = "btn-danger-sm";
+            b.textContent = "Șterge";
+            b.addEventListener("click", async () => {
+              await fetch(`/api/admin/users/${u.id}`, { method: "DELETE", credentials: "same-origin" });
+              loadAdminData();
+            });
+            div.appendChild(b);
+          }
+          adminUsersList.appendChild(div);
+        });
+
+        adminConvsList.innerHTML = "";
+        (data.conversations || []).forEach((c) => {
+          const div = document.createElement("div");
+          div.className = "admin-list-item";
+          const span = document.createElement("span");
+          span.textContent = `${c.title} — ${c.user_email}`;
+          div.appendChild(span);
+
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "btn-danger-sm";
+          b.textContent = "Șterge";
+          b.addEventListener("click", async () => {
+            await fetch(`/api/admin/conversations/${c.id}`, { method: "DELETE", credentials: "same-origin" });
+            loadAdminData();
+            if (c.id === activeConversationId) bootSession();
+          });
+          div.appendChild(b);
+          adminConvsList.appendChild(div);
+        });
+      }
+
+      adminToggleBtn.addEventListener("click", () => {
+        adminPanel.classList.toggle("hidden");
+        if (!adminPanel.classList.contains("hidden")) {
+          loadAdminData();
+        }
+      });
+
+      saveAdminSettingsBtn.addEventListener("click", async () => {
+        adminSaveStatus.textContent = "Se salvează...";
+        const res = await fetch("/api/admin/settings", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            announcement: adminAnnouncement.value.trim(),
+            welcome_msg: adminWelcome.value.trim(),
+            system_prompt: adminPrompt.value.trim()
+          })
+        });
+        if (res.ok) {
+          const data = await res.json();
+          WELCOME_MSG = data.settings.welcome_msg;
+          applyAnnouncement(data.settings.announcement);
+          adminSaveStatus.textContent = "Salvat!";
+        } else {
+          adminSaveStatus.textContent = "Eroare la salvare.";
+        }
+      });
+
+      bootSession();
+    })();
+  </script>
+</body>
+</html>
