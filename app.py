@@ -74,6 +74,8 @@ def _apply_schema(db):
         f"CREATE TABLE IF NOT EXISTS conversations (id {pk}, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, title TEXT NOT NULL DEFAULT 'Conversatie noua', updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP{fk})",
         f"CREATE TABLE IF NOT EXISTS messages (id {pk}, conversation_id INTEGER NOT NULL REFERENCES conversations(id) ON DELETE CASCADE, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, role TEXT NOT NULL, content TEXT NOT NULL, attachment_name TEXT DEFAULT '', image_data TEXT DEFAULT '', created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP{fk_m})",
         "CREATE TABLE IF NOT EXISTS app_settings (setting_key TEXT PRIMARY KEY, setting_value TEXT NOT NULL)",
+        f"CREATE TABLE IF NOT EXISTS global_chat (id {pk}, author TEXT NOT NULL, content TEXT NOT NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)",
+        f"CREATE TABLE IF NOT EXISTS admin_v2_items (id {pk}, title TEXT NOT NULL, body TEXT NOT NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)",
     ]:
         db.execute(s)
     db.commit()
@@ -128,6 +130,12 @@ def get_settings_map():
     for r in get_db().execute("SELECT setting_key, setting_value FROM app_settings").fetchall():
         out[r[0]] = r[1]
     return out
+
+def get_global_chat_messages(limit=30):
+    cur = get_db().execute("SELECT id, author, content, created_at FROM global_chat ORDER BY id DESC LIMIT ?", (limit,))
+    rows = _rows_to_dicts(cur, cur.fetchall())
+    rows.reverse()
+    return rows
 
 def normalize_email(raw):
     c = (raw or "").strip().lower()
@@ -284,7 +292,15 @@ def list_conversations():
     cur = db.execute("SELECT c.id, c.title, c.updated_at, (SELECT COUNT(*) FROM messages m WHERE m.conversation_id = c.id) AS message_count FROM conversations c WHERE c.user_id = ? ORDER BY c.updated_at DESC, c.id DESC", (uid,))
     active = ensure_user_conversation(uid)
     s = get_settings_map()
-    return jsonify({"user": g.current_user, "conversations": _rows_to_dicts(cur, cur.fetchall()), "active_conversation": active, "messages": get_conversation_messages(uid, active["id"]), "welcome_msg": s.get("welcome_msg", DEFAULT_WELCOME), "announcement": s.get("announcement", "")})
+    return jsonify({
+        "user": g.current_user,
+        "conversations": _rows_to_dicts(cur, cur.fetchall()),
+        "active_conversation": active,
+        "messages": get_conversation_messages(uid, active["id"]),
+        "global_chat": get_global_chat_messages(30),
+        "welcome_msg": s.get("welcome_msg", DEFAULT_WELCOME),
+        "announcement": s.get("announcement", ""),
+    })
 
 @app.post("/api/conversations")
 @login_required_api
@@ -365,8 +381,63 @@ def chat():
 def admin_overview():
     db = get_db()
     cur_u = db.execute("SELECT u.id, u.email, u.name, u.is_founder, u.created_at, (SELECT COUNT(*) FROM conversations c WHERE c.user_id = u.id) AS conv_count FROM users u ORDER BY u.id ASC")
+    users = _rows_to_dicts(cur_u, cur_u.fetchall())
     cur_c = db.execute("SELECT c.id, c.title, c.updated_at, u.email AS user_email FROM conversations c JOIN users u ON u.id = c.user_id ORDER BY c.updated_at DESC, c.id DESC LIMIT 50")
-    return jsonify({"users": _rows_to_dicts(cur_u, cur_u.fetchall()), "conversations": _rows_to_dicts(cur_c, cur_c.fetchall()), "settings": get_settings_map()})
+    return jsonify({"users": users, "total_users": len(users), "conversations": _rows_to_dicts(cur_c, cur_c.fetchall()), "global_chat": get_global_chat_messages(50), "settings": get_settings_map()})
+
+@app.post("/api/admin/global-chat")
+@founder_required_api
+def admin_post_global_chat():
+    data = request.get_json(silent=True) or {}
+    content = (data.get("content") or "").strip()
+    if not content: return jsonify({"error": "Scrie un mesaj global."}), 400
+    db = get_db()
+    _insert_id(db, "INSERT INTO global_chat (author, content) VALUES (?, ?)", (g.current_user["name"] or "Fondator", content))
+    db.commit()
+    return jsonify({"ok": True, "global_chat": get_global_chat_messages(50)})
+
+@app.delete("/api/admin/global-chat/<int:msg_id>")
+@founder_required_api
+def admin_delete_global_chat(msg_id):
+    db = get_db()
+    db.execute("DELETE FROM global_chat WHERE id = ?", (msg_id,))
+    db.commit()
+    return jsonify({"ok": True, "global_chat": get_global_chat_messages(50)})
+
+@app.get("/api/admin/v2")
+@founder_required_api
+def admin_v2_get():
+    db = get_db()
+    total_users = db.execute("SELECT COUNT(*) FROM users").fetchone()[0]
+    total_convs = db.execute("SELECT COUNT(*) FROM conversations").fetchone()[0]
+    total_msgs = db.execute("SELECT COUNT(*) FROM messages").fetchone()[0]
+    cur_items = db.execute("SELECT id, title, body, created_at FROM admin_v2_items ORDER BY id DESC")
+    return jsonify({
+        "stats": {"total_users": total_users, "total_conversations": total_convs, "total_messages": total_msgs},
+        "items": _rows_to_dicts(cur_items, cur_items.fetchall()),
+    })
+
+@app.post("/api/admin/v2/items")
+@founder_required_api
+def admin_v2_add_item():
+    data = request.get_json(silent=True) or {}
+    title = (data.get("title") or "").strip() or "Element nou"
+    body = (data.get("body") or "").strip()
+    if not body: return jsonify({"error": "Completeaza continutul."}), 400
+    db = get_db()
+    _insert_id(db, "INSERT INTO admin_v2_items (title, body) VALUES (?, ?)", (title, body))
+    db.commit()
+    cur_items = db.execute("SELECT id, title, body, created_at FROM admin_v2_items ORDER BY id DESC")
+    return jsonify({"ok": True, "items": _rows_to_dicts(cur_items, cur_items.fetchall())})
+
+@app.delete("/api/admin/v2/items/<int:item_id>")
+@founder_required_api
+def admin_v2_delete_item(item_id):
+    db = get_db()
+    db.execute("DELETE FROM admin_v2_items WHERE id = ?", (item_id,))
+    db.commit()
+    cur_items = db.execute("SELECT id, title, body, created_at FROM admin_v2_items ORDER BY id DESC")
+    return jsonify({"ok": True, "items": _rows_to_dicts(cur_items, cur_items.fetchall())})
 
 @app.delete("/api/admin/users/<int:target_user_id>")
 @founder_required_api
