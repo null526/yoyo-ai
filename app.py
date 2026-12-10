@@ -35,13 +35,13 @@ FOUNDER_EMAIL = "fondator@yoyoai.com"
 FOUNDER_PASSWORD = os.environ.get("FOUNDER_PASSWORD") or "radutandrei14yanys"
 FOUNDER_NAME = "Radut Yanys Andrei"
 
-DEFAULT_SYSTEM_PROMPT = """
-Ești yoyoAI, un asistent conversațional prietenos, clar, detaliat și util.
-Răspunzi în limba în care scrie utilizatorul (de obicei în limba română).
-Scrie natural, cursiv și complet, fără să tai răspunsul brusc.
-Folosește paragrafe clare și numerotare simplă când este nevoie.
-Când primești rezultate din căutări web, Wikipedia sau YouTube, folosește-le și menționează sursele sau linkurile relevante.
-"""
+DEFAULT_SYSTEM_PROMPT = (
+    "Ești yoyoAI, un asistent conversațional prietenos, clar, detaliat și util. "
+    "Răspunzi în limba în care scrie utilizatorul (de obicei în limba română). "
+    "Scrie natural, cursiv și complet, fără să tai răspunsul brusc. "
+    "Folosește paragrafe clare și numerotare simplă când este nevoie. "
+    "Când primești rezultate din căutări web, Wikipedia sau YouTube, folosește-le și menționează sursele sau linkurile relevante."
+)
 
 TEXT_MODEL = os.environ.get("GROQ_TEXT_MODEL") or "openai/gpt-oss-120b"
 VISION_MODEL = os.environ.get("GROQ_VISION_MODEL") or "meta-llama/llama-4-scout-17b-16e-instruct"
@@ -123,6 +123,71 @@ def _connect_db():
     return _connect_sqlite()
 
 
+def _schema_statements(is_pg: bool) -> list:
+    if is_pg:
+        return [
+            "CREATE TABLE IF NOT EXISTS users ("
+            "id SERIAL PRIMARY KEY, "
+            "email TEXT NOT NULL UNIQUE, "
+            "name TEXT NOT NULL, "
+            "password_hash TEXT NOT NULL, "
+            "is_founder BOOLEAN NOT NULL DEFAULT FALSE, "
+            "created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)",
+            "CREATE TABLE IF NOT EXISTS conversations ("
+            "id SERIAL PRIMARY KEY, "
+            "user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, "
+            "title TEXT NOT NULL DEFAULT 'Conversație nouă', "
+            "updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)",
+            "CREATE TABLE IF NOT EXISTS messages ("
+            "id SERIAL PRIMARY KEY, "
+            "conversation_id INTEGER NOT NULL REFERENCES conversations(id) ON DELETE CASCADE, "
+            "user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, "
+            "role TEXT NOT NULL, "
+            "content TEXT NOT NULL, "
+            "attachment_name TEXT DEFAULT '', "
+            "image_data TEXT DEFAULT '', "
+            "created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)",
+            "CREATE TABLE IF NOT EXISTS app_settings ("
+            "setting_key TEXT PRIMARY KEY, "
+            "setting_value TEXT NOT NULL)",
+        ]
+    return [
+        "CREATE TABLE IF NOT EXISTS users ("
+        "id INTEGER PRIMARY KEY AUTOINCREMENT, "
+        "email TEXT NOT NULL UNIQUE, "
+        "name TEXT NOT NULL, "
+        "password_hash TEXT NOT NULL, "
+        "is_founder INTEGER NOT NULL DEFAULT 0, "
+        "created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)",
+        "CREATE TABLE IF NOT EXISTS conversations ("
+        "id INTEGER PRIMARY KEY AUTOINCREMENT, "
+        "user_id INTEGER NOT NULL, "
+        "title TEXT NOT NULL DEFAULT 'Conversație nouă', "
+        "updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, "
+        "FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE)",
+        "CREATE TABLE IF NOT EXISTS messages ("
+        "id INTEGER PRIMARY KEY AUTOINCREMENT, "
+        "conversation_id INTEGER NOT NULL, "
+        "user_id INTEGER NOT NULL, "
+        "role TEXT NOT NULL, "
+        "content TEXT NOT NULL, "
+        "attachment_name TEXT DEFAULT '', "
+        "image_data TEXT DEFAULT '', "
+        "created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, "
+        "FOREIGN KEY (conversation_id) REFERENCES conversations (id) ON DELETE CASCADE, "
+        "FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE)",
+        "CREATE TABLE IF NOT EXISTS app_settings ("
+        "setting_key TEXT PRIMARY KEY, "
+        "setting_value TEXT NOT NULL)",
+    ]
+
+
+def _apply_schema(db: DBWrapper):
+    for stmt in _schema_statements(db.is_pg):
+        db.execute(stmt)
+    db.commit()
+
+
 def seed_founder_and_settings(db: DBWrapper):
     row = db.execute("SELECT id FROM users WHERE email = ?", (FOUNDER_EMAIL,)).fetchone()
     if not row:
@@ -147,7 +212,7 @@ def seed_founder_and_settings(db: DBWrapper):
 
     defaults = {
         "welcome_msg": "Salut! Sunt yoyoAI. Cu ce te pot ajuta azi?",
-        "system_prompt": DEFAULT_SYSTEM_PROMPT.strip(),
+        "system_prompt": DEFAULT_SYSTEM_PROMPT,
         "announcement": "",
     }
     for k, v in defaults.items():
@@ -163,102 +228,3 @@ def seed_founder_and_settings(db: DBWrapper):
 def init_db():
     global _DB_INITIALIZED, _FORCE_SQLITE
     if _DB_INITIALIZED:
-        return
-    with _DB_INIT_LOCK:
-        if _DB_INITIALIZED:
-            return
-        db = _connect_db()
-        try:
-            if db.is_pg:
-                db.executescript(
-                    """
-                    CREATE TABLE IF NOT EXISTS users (
-                        id SERIAL PRIMARY KEY,
-                        email TEXT NOT NULL UNIQUE,
-                        name TEXT NOT NULL,
-                        password_hash TEXT NOT NULL,
-                        is_founder BOOLEAN NOT NULL DEFAULT FALSE,
-                        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-                    );
-
-                    CREATE TABLE IF NOT EXISTS conversations (
-                        id SERIAL PRIMARY KEY,
-                        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-                        title TEXT NOT NULL DEFAULT 'Conversație nouă',
-                        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-                    );
-
-                    CREATE TABLE IF NOT EXISTS messages (
-                        id SERIAL PRIMARY KEY,
-                        conversation_id INTEGER NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
-                        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-                        role TEXT NOT NULL,
-                        content TEXT NOT NULL,
-                        attachment_name TEXT DEFAULT '',
-                        image_data TEXT DEFAULT '',
-                        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-                    );
-
-                    CREATE TABLE IF NOT EXISTS app_settings (
-                        setting_key TEXT PRIMARY KEY,
-                        setting_value TEXT NOT NULL
-                    );
-                    """
-                )
-            else:
-                db.executescript(
-                    """
-                    CREATE TABLE IF NOT EXISTS users (
-                        id INTEGER PRIMARY KEY AUTOINCREMENT,
-                        email TEXT NOT NULL UNIQUE,
-                        name TEXT NOT NULL,
-                        password_hash TEXT NOT NULL,
-                        is_founder INTEGER NOT NULL DEFAULT 0,
-                        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-                    );
-
-                    CREATE TABLE IF NOT EXISTS conversations (
-                        id INTEGER PRIMARY KEY AUTOINCREMENT,
-                        user_id INTEGER NOT NULL,
-                        title TEXT NOT NULL DEFAULT 'Conversație nouă',
-                        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                        FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
-                    );
-
-                    CREATE TABLE IF NOT EXISTS messages (
-                        id INTEGER PRIMARY KEY AUTOINCREMENT,
-                        conversation_id INTEGER NOT NULL,
-                        user_id INTEGER NOT NULL,
-                        role TEXT NOT NULL,
-                        content TEXT NOT NULL,
-                        attachment_name TEXT DEFAULT '',
-                        image_data TEXT DEFAULT '',
-                        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                        FOREIGN KEY (conversation_id) REFERENCES conversations (id) ON DELETE CASCADE,
-                        FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
-                    );
-
-                    CREATE TABLE IF NOT EXISTS app_settings (
-                        setting_key TEXT PRIMARY KEY,
-                        setting_value TEXT NOT NULL
-                    );
-                    """
-                )
-            seed_founder_and_settings(db)
-            _DB_INITIALIZED = True
-        except Exception:
-            try:
-                db.close()
-            except Exception:
-                pass
-            _FORCE_SQLITE = True
-            db = _connect_sqlite()
-            db.executescript(
-                """
-                CREATE TABLE IF NOT EXISTS users (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    email TEXT NOT NULL UNIQUE,
-                    name TEXT NOT NULL,
-                    password_hash TEXT NOT NULL,
-                    is_founder INTEGER NOT NULL DEFAULT 0,
-                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
