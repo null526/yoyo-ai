@@ -1,10 +1,10 @@
-import base64
 import os
 import re
 import secrets
 import sqlite3
 import threading
 import urllib.parse
+import base64
 from functools import wraps
 
 import requests
@@ -65,14 +65,6 @@ class DBWrapper:
         cur = self.conn.cursor()
         cur.execute(self._sql(query), params)
         return cur
-
-    def executescript(self, script: str):
-        if self.is_pg:
-            cur = self.conn.cursor()
-            for stmt in [s.strip() for s in script.split(";") if s.strip()]:
-                cur.execute(stmt)
-            return cur
-        return self.conn.executescript(script)
 
     def commit(self):
         self.conn.commit()
@@ -228,3 +220,321 @@ def seed_founder_and_settings(db: DBWrapper):
 def init_db():
     global _DB_INITIALIZED, _FORCE_SQLITE
     if _DB_INITIALIZED:
+        return
+    with _DB_INIT_LOCK:
+        if _DB_INITIALIZED:
+            return
+        db = _connect_db()
+        try:
+            _apply_schema(db)
+            seed_founder_and_settings(db)
+            _DB_INITIALIZED = True
+        except Exception:
+            try:
+                db.close()
+            except Exception:
+                pass
+            _FORCE_SQLITE = True
+            db = _connect_sqlite()
+            _apply_schema(db)
+            seed_founder_and_settings(db)
+            _DB_INITIALIZED = True
+        finally:
+            try:
+                db.close()
+            except Exception:
+                pass
+
+
+def get_db():
+    init_db()
+    if "db" not in g:
+        g.db = _connect_db()
+    return g.db
+
+
+@app.teardown_appcontext
+def close_db(error):
+    db = g.pop("db", None)
+    if db is not None:
+        try:
+            db.close()
+        except Exception:
+            pass
+
+
+def get_settings_map():
+    db = get_db()
+    cur = db.execute("SELECT setting_key, setting_value FROM app_settings")
+    rows = cur.fetchall()
+    out = {
+        "welcome_msg": "Salut! Sunt yoyoAI. Cu ce te pot ajuta azi?",
+        "system_prompt": DEFAULT_SYSTEM_PROMPT,
+        "announcement": "",
+    }
+    for r in rows:
+        out[r[0]] = r[1]
+    return out
+
+
+def normalize_email(raw_email: str) -> str:
+    cleaned = (raw_email or "").strip().lower()
+    if not cleaned:
+        return ""
+    if "@" not in cleaned:
+        cleaned = f"{cleaned}@yoyoai.com"
+    return cleaned
+
+
+def make_title_from_text(text: str) -> str:
+    clean = re.sub(r"\s+", " ", (text or "").strip())
+    if not clean:
+        return "Conversație nouă"
+    if len(clean) <= 38:
+        return clean
+    return clean[:38].rstrip() + "..."
+
+
+def check_is_founder(row: dict) -> bool:
+    if not row:
+        return False
+    email_val = str(row.get("email") or "").strip().lower()
+    return bool(row.get("is_founder")) or (email_val == FOUNDER_EMAIL)
+
+
+def get_current_user():
+    user_id = session.get("user_id")
+    if not user_id:
+        return None
+    db = get_db()
+    cur = db.execute(
+        "SELECT id, email, name, is_founder FROM users WHERE id = ?",
+        (user_id,),
+    )
+    row = _row_to_dict(cur, cur.fetchone())
+    if not row:
+        session.clear()
+        return None
+    return {
+        "id": row["id"],
+        "email": row["email"],
+        "name": row["name"],
+        "is_founder": check_is_founder(row),
+    }
+
+
+def login_required_api(fn):
+    @wraps(fn)
+    def wrapper(*args, **kwargs):
+        user = get_current_user()
+        if not user:
+            return jsonify({"error": "Autentificare necesară.", "auth_required": True}), 401
+        g.current_user = user
+        return fn(*args, **kwargs)
+
+    return wrapper
+
+
+def founder_required_api(fn):
+    @wraps(fn)
+    @login_required_api
+    def wrapper(*args, **kwargs):
+        if not g.current_user.get("is_founder"):
+            return jsonify({"error": "Acces interzis. Doar fondatorul are acces."}), 403
+        return fn(*args, **kwargs)
+
+    return wrapper
+
+
+def ensure_user_conversation(user_id: int, conv_id=None):
+    db = get_db()
+    if conv_id is not None:
+        try:
+            cid = int(conv_id)
+            cur = db.execute(
+                "SELECT id, title, updated_at FROM conversations WHERE id = ? AND user_id = ?",
+                (cid, user_id),
+            )
+            row = _row_to_dict(cur, cur.fetchone())
+            if row:
+                return row
+        except (TypeError, ValueError):
+            pass
+
+    cur = db.execute(
+        "SELECT id, title, updated_at FROM conversations WHERE user_id = ? ORDER BY updated_at DESC, id DESC LIMIT 1",
+        (user_id,),
+    )
+    latest = _row_to_dict(cur, cur.fetchone())
+    if latest:
+        return latest
+
+    if db.is_pg:
+        ins = db.execute(
+            "INSERT INTO conversations (user_id, title) VALUES (?, ?) RETURNING id",
+            (user_id, "Conversație nouă"),
+        )
+        new_id = ins.fetchone()[0]
+    else:
+        ins = db.execute(
+            "INSERT INTO conversations (user_id, title) VALUES (?, ?)",
+            (user_id, "Conversație nouă"),
+        )
+        new_id = ins.lastrowid
+    db.commit()
+
+    cur2 = db.execute("SELECT id, title, updated_at FROM conversations WHERE id = ?", (new_id,))
+    return _row_to_dict(cur2, cur2.fetchone())
+
+
+def get_conversation_messages(user_id: int, conv_id: int):
+    db = get_db()
+    cur = db.execute(
+        "SELECT id, role, content, attachment_name, image_data, created_at FROM messages WHERE conversation_id = ? AND user_id = ? ORDER BY id ASC",
+        (conv_id, user_id),
+    )
+    rows = _rows_to_dicts(cur, cur.fetchall())
+    return [
+        {
+            "id": r["id"],
+            "role": r["role"],
+            "content": r["content"],
+            "attachment_name": r.get("attachment_name") or "",
+            "image_data": r.get("image_data") or "",
+        }
+        for r in rows
+    ]
+
+
+def search_wikipedia(query: str) -> str:
+    clean_q = (
+        re.sub(
+            r"\b(cauta|căută|pe wikipedia|wikipedia|despre|cine este|ce este)\b",
+            "",
+            query,
+            flags=re.I,
+        ).strip()
+        or query
+    )
+    for lang in ("ro", "en"):
+        try:
+            url = f"https://{lang}.wikipedia.org/w/api.php"
+            params = {
+                "action": "query",
+                "list": "search",
+                "srsearch": clean_q,
+                "format": "json",
+                "srlimit": 3,
+            }
+            resp = requests.get(url, params=params, timeout=6, headers={"User-Agent": "yoyoAI/1.0"})
+            if resp.ok:
+                items = resp.json().get("query", {}).get("search", [])
+                if items:
+                    lines = []
+                    for it in items:
+                        title = it.get("title", "")
+                        snippet = re.sub(r"<[^>]+>", "", it.get("snippet", ""))
+                        page_url = f"https://{lang}.wikipedia.org/wiki/{urllib.parse.quote(title.replace(' ', '_'))}"
+                        lines.append(f"[Wikipedia {lang.upper()}] {title}: {snippet} ({page_url})")
+                    return "\n".join(lines)
+        except Exception:
+            continue
+    return ""
+
+
+def search_web_and_youtube(query: str) -> str:
+    parts = []
+    q_lower = query.lower()
+    if any(w in q_lower for w in ("youtube", "video", "muzica", "muzică")):
+        yt_q = urllib.parse.quote(query)
+        parts.append(f"[YouTube] Căutare directă: https://www.youtube.com/results?search_query={yt_q}")
+
+    try:
+        resp = requests.get(
+            "https://api.duckduckgo.com/",
+            params={"q": query, "format": "json", "no_html": 1, "skip_disambig": 1},
+            timeout=6,
+            headers={"User-Agent": "yoyoAI/1.0"},
+        )
+        if resp.ok:
+            data = resp.json()
+            if data.get("AbstractText"):
+                parts.append(f"[Web] {data.get('Heading', '')}: {data['AbstractText']} ({data.get('AbstractURL', '')})")
+            for rel in (data.get("RelatedTopics") or [])[:4]:
+                if isinstance(rel, dict) and rel.get("Text"):
+                    parts.append(f"[Web] {rel['Text']} ({rel.get('FirstURL', '')})")
+    except Exception:
+        pass
+
+    wiki = search_wikipedia(query)
+    if wiki:
+        parts.append(wiki)
+
+    return "\n".join(parts).strip()
+
+
+def wants_search(text: str) -> bool:
+    t = text.lower()
+    triggers = [
+        "cauta",
+        "căută",
+        "pe net",
+        "pe internet",
+        "google",
+        "youtube",
+        "wikipedia",
+        "știri",
+        "stiri",
+        "vremea",
+        "pret",
+        "preț",
+        "cine e",
+        "cine este",
+        "cand s-a",
+        "când s-a",
+    ]
+    return any(w in t for w in triggers)
+
+
+def wants_image_generation(text: str) -> bool:
+    t = text.lower()
+    triggers = [
+        "genereaza o imagine",
+        "generează o imagine",
+        "genereaza imagine",
+        "generează imagine",
+        "creaza o imagine",
+        "creează o imagine",
+        "deseneaza",
+        "desenează",
+        "fa o poza",
+        "fă o poză",
+        "fa o imagine",
+        "fă o imagine",
+        "poza cu",
+        "poză cu",
+        "generate image",
+        "draw ",
+    ]
+    return any(w in t for w in triggers)
+
+
+def clean_image_prompt(raw_prompt: str) -> str:
+    cleaned = re.sub(
+        r"\b(genereaza|generează|creaza|creează|deseneaza|desenează|fa|fă|o|un|cu|imagine|imagini|poza|poză|te rog)\b",
+        " ",
+        raw_prompt or "",
+        flags=re.I,
+    )
+    cleaned = re.sub(r"\s+", " ", cleaned).strip(" ,.-")
+    return cleaned or (raw_prompt or "futuristic robot").strip()
+
+
+def generate_image_data_uri(prompt: str):
+    clean_p = clean_image_prompt(prompt)
+
+    hf_token = (os.environ.get("HF_TOKEN") or os.environ.get("HUGGINGFACE_API_KEY") or "").strip()
+    if hf_token:
+        try:
+            r = requests.post(
+                "
