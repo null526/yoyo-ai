@@ -120,4 +120,145 @@ def _connect_db():
             return DBWrapper(conn, True)
         except Exception:
             _FORCE_SQLITE = True
-    return _
+    return _connect_sqlite()
+
+
+def seed_founder_and_settings(db: DBWrapper):
+    row = db.execute("SELECT id FROM users WHERE email = ?", (FOUNDER_EMAIL,)).fetchone()
+    if not row:
+        pw_hash = generate_password_hash(FOUNDER_PASSWORD)
+        if db.is_pg:
+            cur = db.execute(
+                "INSERT INTO users (email, name, password_hash, is_founder) VALUES (?, ?, ?, TRUE) RETURNING id",
+                (FOUNDER_EMAIL, FOUNDER_NAME, pw_hash),
+            )
+            founder_id = cur.fetchone()[0]
+        else:
+            cur = db.execute(
+                "INSERT INTO users (email, name, password_hash, is_founder) VALUES (?, ?, ?, 1)",
+                (FOUNDER_EMAIL, FOUNDER_NAME, pw_hash),
+            )
+            founder_id = cur.lastrowid
+
+        db.execute(
+            "INSERT INTO conversations (user_id, title) VALUES (?, ?)",
+            (founder_id, "Conversație fondator"),
+        )
+
+    defaults = {
+        "welcome_msg": "Salut! Sunt yoyoAI. Cu ce te pot ajuta azi?",
+        "system_prompt": DEFAULT_SYSTEM_PROMPT.strip(),
+        "announcement": "",
+    }
+    for k, v in defaults.items():
+        existing = db.execute("SELECT setting_key FROM app_settings WHERE setting_key = ?", (k,)).fetchone()
+        if not existing:
+            db.execute(
+                "INSERT INTO app_settings (setting_key, setting_value) VALUES (?, ?)",
+                (k, v),
+            )
+    db.commit()
+
+
+def init_db():
+    global _DB_INITIALIZED, _FORCE_SQLITE
+    if _DB_INITIALIZED:
+        return
+    with _DB_INIT_LOCK:
+        if _DB_INITIALIZED:
+            return
+        db = _connect_db()
+        try:
+            if db.is_pg:
+                db.executescript(
+                    """
+                    CREATE TABLE IF NOT EXISTS users (
+                        id SERIAL PRIMARY KEY,
+                        email TEXT NOT NULL UNIQUE,
+                        name TEXT NOT NULL,
+                        password_hash TEXT NOT NULL,
+                        is_founder BOOLEAN NOT NULL DEFAULT FALSE,
+                        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                    );
+
+                    CREATE TABLE IF NOT EXISTS conversations (
+                        id SERIAL PRIMARY KEY,
+                        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                        title TEXT NOT NULL DEFAULT 'Conversație nouă',
+                        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                    );
+
+                    CREATE TABLE IF NOT EXISTS messages (
+                        id SERIAL PRIMARY KEY,
+                        conversation_id INTEGER NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+                        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                        role TEXT NOT NULL,
+                        content TEXT NOT NULL,
+                        attachment_name TEXT DEFAULT '',
+                        image_data TEXT DEFAULT '',
+                        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                    );
+
+                    CREATE TABLE IF NOT EXISTS app_settings (
+                        setting_key TEXT PRIMARY KEY,
+                        setting_value TEXT NOT NULL
+                    );
+                    """
+                )
+            else:
+                db.executescript(
+                    """
+                    CREATE TABLE IF NOT EXISTS users (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        email TEXT NOT NULL UNIQUE,
+                        name TEXT NOT NULL,
+                        password_hash TEXT NOT NULL,
+                        is_founder INTEGER NOT NULL DEFAULT 0,
+                        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                    );
+
+                    CREATE TABLE IF NOT EXISTS conversations (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        user_id INTEGER NOT NULL,
+                        title TEXT NOT NULL DEFAULT 'Conversație nouă',
+                        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                        FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+                    );
+
+                    CREATE TABLE IF NOT EXISTS messages (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        conversation_id INTEGER NOT NULL,
+                        user_id INTEGER NOT NULL,
+                        role TEXT NOT NULL,
+                        content TEXT NOT NULL,
+                        attachment_name TEXT DEFAULT '',
+                        image_data TEXT DEFAULT '',
+                        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                        FOREIGN KEY (conversation_id) REFERENCES conversations (id) ON DELETE CASCADE,
+                        FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+                    );
+
+                    CREATE TABLE IF NOT EXISTS app_settings (
+                        setting_key TEXT PRIMARY KEY,
+                        setting_value TEXT NOT NULL
+                    );
+                    """
+                )
+            seed_founder_and_settings(db)
+            _DB_INITIALIZED = True
+        except Exception:
+            try:
+                db.close()
+            except Exception:
+                pass
+            _FORCE_SQLITE = True
+            db = _connect_sqlite()
+            db.executescript(
+                """
+                CREATE TABLE IF NOT EXISTS users (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    email TEXT NOT NULL UNIQUE,
+                    name TEXT NOT NULL,
+                    password_hash TEXT NOT NULL,
+                    is_founder INTEGER NOT NULL DEFAULT 0,
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
