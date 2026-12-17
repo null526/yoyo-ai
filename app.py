@@ -1,9 +1,12 @@
 import base64
+import logging
 import os
 import re
 import secrets
 import sqlite3
 import threading
+import time
+import unicodedata
 import urllib.parse
 from functools import wraps
 
@@ -12,9 +15,24 @@ from flask import Flask, g, jsonify, render_template, request, session
 from openai import OpenAI
 from werkzeug.security import check_password_hash, generate_password_hash
 
+logging.basicConfig(level=logging.INFO)
+log = logging.getLogger("yoyoai")
+
 app = Flask(__name__)
-app.secret_key = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
-app.config["MAX_CONTENT_LENGTH"] = 8 * 1024 * 1024
+
+_secret = os.environ.get("SECRET_KEY")
+if not _secret:
+    log.warning("SECRET_KEY nu este setat: utilizatorii vor fi deconectati la fiecare repornire.")
+    _secret = secrets.token_hex(32)
+app.secret_key = _secret
+
+app.config.update(
+    MAX_CONTENT_LENGTH=8 * 1024 * 1024,
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE="Lax",
+    SESSION_COOKIE_SECURE=bool(os.environ.get("RENDER")),  # Render seteaza RENDER=true
+    PERMANENT_SESSION_LIFETIME=60 * 60 * 24 * 30,
+)
 
 DB_PATH = os.environ.get("YOYOAI_DB_PATH") or "/tmp/yoyoai.db"
 RAW_DATABASE_URL = (os.environ.get("DATABASE_URL") or "").strip()
@@ -23,13 +41,17 @@ if RAW_DATABASE_URL.startswith("postgres://"):
 
 _DB_INIT_LOCK = threading.Lock()
 _DB_INITIALIZED = False
-_FORCE_SQLITE = False
 
 GROQ_API_KEY = os.environ.get("GROQ_API_KEY")
-client = OpenAI(api_key=GROQ_API_KEY, base_url="https://api.groq.com/openai/v1")
+# Valoarea "missing" evita o eroare la pornire cand cheia lipseste; chat() verifica separat.
+client = OpenAI(
+    api_key=GROQ_API_KEY or "missing",
+    base_url="https://api.groq.com/openai/v1",
+    timeout=60,
+)
 
 FOUNDER_EMAIL = "fondator@yoyoai.com"
-FOUNDER_PASSWORD = os.environ.get("FOUNDER_PASSWORD") or "radutandrei14yanys"
+FOUNDER_PASSWORD = (os.environ.get("FOUNDER_PASSWORD") or "").strip()
 FOUNDER_NAME = "Radut Yanys Andrei"
 DEFAULT_WELCOME = "Salut! Sunt yoyoAI. Cu ce te pot ajuta azi?"
 DEFAULT_SYSTEM_PROMPT = (
@@ -39,9 +61,78 @@ DEFAULT_SYSTEM_PROMPT = (
 TEXT_MODEL = os.environ.get("GROQ_TEXT_MODEL") or "openai/gpt-oss-120b"
 VISION_MODEL = os.environ.get("GROQ_VISION_MODEL") or "meta-llama/llama-4-scout-17b-16e-instruct"
 
+MIN_PASSWORD_LEN = 8
+MAX_MSG_CHARS = 4000
+MAX_ATT_TEXT_CHARS = 20000
+MAX_IMAGE_CHARS = 6_000_000
+EMAIL_RE = re.compile(r"^[a-z0-9._-]{2,40}@yoyoai\.com$")
+IMAGE_DATA_RE = re.compile(r"^data:image/(png|jpe?g|webp|gif);base64,")
 
+CSP = (
+    "default-src 'self'; "
+    "script-src 'self' 'unsafe-inline'; "
+    "style-src 'self' 'unsafe-inline'; "
+    "img-src 'self' data: https:; "
+    "connect-src 'self'; "
+    "frame-ancestors 'none'; "
+    "base-uri 'self'"
+)
+
+
+# ---------------------------------------------------------------------------
+# Limitare cereri (in memorie; merge corect cu un singur worker gunicorn)
+# ---------------------------------------------------------------------------
+_RATE_LOCK = threading.Lock()
+_RATE_BUCKETS = {}
+
+
+def _prune(key, window, now):
+    hits = [t for t in _RATE_BUCKETS.get(key, []) if now - t < window]
+    _RATE_BUCKETS[key] = hits
+    return hits
+
+
+def is_limited(key, limit, window):
+    """True daca s-a atins limita (nu inregistreaza nimic)."""
+    with _RATE_LOCK:
+        return len(_prune(key, window, time.time())) >= limit
+
+
+def record_hit(key, window):
+    with _RATE_LOCK:
+        now = time.time()
+        hits = _prune(key, window, now)
+        hits.append(now)
+        if len(_RATE_BUCKETS) > 5000:
+            for k in [k for k, v in _RATE_BUCKETS.items() if not v or now - v[-1] > 86400]:
+                _RATE_BUCKETS.pop(k, None)
+
+
+def clear_hits(key):
+    with _RATE_LOCK:
+        _RATE_BUCKETS.pop(key, None)
+
+
+def check_and_record(key, limit, window):
+    """True daca e peste limita; altfel inregistreaza cererea."""
+    if is_limited(key, limit, window):
+        return True
+    record_hit(key, window)
+    return False
+
+
+def client_ip():
+    xff = request.headers.get("X-Forwarded-For", "")
+    if xff:
+        return xff.split(",")[0].strip()
+    return request.remote_addr or "unknown"
+
+
+# ---------------------------------------------------------------------------
+# Baza de date
+# ---------------------------------------------------------------------------
 def using_pg():
-    return (not _FORCE_SQLITE) and RAW_DATABASE_URL.startswith("postgresql://")
+    return RAW_DATABASE_URL.startswith("postgresql://")
 
 
 class DBWrapper:
@@ -92,14 +183,17 @@ def _connect_sqlite():
 
 
 def _connect_db():
-    global _FORCE_SQLITE
+    # Daca DATABASE_URL este setat, NU mai trecem in tacere pe SQLite:
+    # ar face ca datele sa se imparta in doua baze si sa se piarda.
     if using_pg():
+        import psycopg2
+
         try:
-            import psycopg2
             conn = psycopg2.connect(RAW_DATABASE_URL, connect_timeout=10)
-            return DBWrapper(conn, True)
         except Exception:
-            _FORCE_SQLITE = True
+            log.exception("Nu ma pot conecta la Postgres (DATABASE_URL).")
+            raise
+        return DBWrapper(conn, True)
     return _connect_sqlite()
 
 
@@ -168,19 +262,32 @@ def _insert_id(db, query, params):
 
 
 def seed_founder_and_settings(db):
-    row = db.execute("SELECT id FROM users WHERE email = ?", (FOUNDER_EMAIL,)).fetchone()
-    if not row:
-        f_val = True if db.is_pg else 1
-        pw_hash = generate_password_hash(FOUNDER_PASSWORD)
-        fid = _insert_id(
-            db,
-            "INSERT INTO users (email, name, password_hash, is_founder) VALUES (?, ?, ?, ?)",
-            (FOUNDER_EMAIL, FOUNDER_NAME, pw_hash, f_val),
-        )
-        db.execute(
-            "INSERT INTO conversations (user_id, title) VALUES (?, ?)",
-            (fid, "Conversatie fondator"),
-        )
+    f_val = True if db.is_pg else 1
+    row = db.execute(
+        "SELECT id, password_hash FROM users WHERE email = ?", (FOUNDER_EMAIL,)
+    ).fetchone()
+
+    if FOUNDER_PASSWORD:
+        if not row:
+            fid = _insert_id(
+                db,
+                "INSERT INTO users (email, name, password_hash, is_founder) VALUES (?, ?, ?, ?)",
+                (FOUNDER_EMAIL, FOUNDER_NAME, generate_password_hash(FOUNDER_PASSWORD), f_val),
+            )
+            db.execute(
+                "INSERT INTO conversations (user_id, title) VALUES (?, ?)",
+                (fid, "Conversatie fondator"),
+            )
+        elif not check_password_hash(row[1], FOUNDER_PASSWORD):
+            # Parola din variabila FOUNDER_PASSWORD este sursa de adevar:
+            # daca ai schimbat-o pe Render, se aplica la urmatoarea pornire.
+            db.execute(
+                "UPDATE users SET password_hash = ?, is_founder = ? WHERE email = ?",
+                (generate_password_hash(FOUNDER_PASSWORD), f_val, FOUNDER_EMAIL),
+            )
+            log.info("Parola fondatorului a fost actualizata din FOUNDER_PASSWORD.")
+    elif not row:
+        log.warning("FOUNDER_PASSWORD nu este setat: contul de fondator NU a fost creat.")
 
     defaults = {
         "welcome_msg": DEFAULT_WELCOME,
@@ -197,7 +304,7 @@ def seed_founder_and_settings(db):
 
 
 def init_db():
-    global _DB_INITIALIZED, _FORCE_SQLITE
+    global _DB_INITIALIZED
     if _DB_INITIALIZED:
         return
     with _DB_INIT_LOCK:
@@ -208,16 +315,10 @@ def init_db():
             _apply_schema(db)
             seed_founder_and_settings(db)
             _DB_INITIALIZED = True
-        except Exception:
-            try:
-                db.close()
-            except Exception:
-                pass
-            _FORCE_SQLITE = True
-            db = _connect_sqlite()
-            _apply_schema(db)
-            seed_founder_and_settings(db)
-            _DB_INITIALIZED = True
+            if using_pg():
+                log.info("Baza de date: Postgres.")
+            else:
+                log.warning("Baza de date: SQLite in %s (datele se pierd la repornire pe Render gratuit).", DB_PATH)
         finally:
             try:
                 db.close()
@@ -240,6 +341,45 @@ def close_db(error):
             db.close()
         except Exception:
             pass
+
+
+# ---------------------------------------------------------------------------
+# Antete de securitate si erori JSON
+# ---------------------------------------------------------------------------
+@app.after_request
+def add_security_headers(resp):
+    resp.headers.setdefault("X-Content-Type-Options", "nosniff")
+    resp.headers.setdefault("X-Frame-Options", "DENY")
+    resp.headers.setdefault("Referrer-Policy", "same-origin")
+    resp.headers.setdefault("Content-Security-Policy", CSP)
+    if request.path.startswith("/api/"):
+        resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
+@app.errorhandler(413)
+def too_large(e):
+    return jsonify({"error": "Fisierul sau imaginea este prea mare (maxim 8 MB)."}), 413
+
+
+@app.errorhandler(500)
+def server_error(e):
+    if request.path.startswith("/api/"):
+        return jsonify({"error": "Eroare interna. Incearca din nou."}), 500
+    return "Eroare interna.", 500
+
+
+@app.get("/healthz")
+def healthz():
+    return "ok", 200
+
+
+# ---------------------------------------------------------------------------
+# Utilitare
+# ---------------------------------------------------------------------------
+def strip_diacritics(text):
+    nfkd = unicodedata.normalize("NFKD", text or "")
+    return "".join(c for c in nfkd if not unicodedata.combining(c))
 
 
 def get_settings_map():
@@ -379,6 +519,9 @@ def get_conversation_messages(user_id, conv_id):
     ]
 
 
+# ---------------------------------------------------------------------------
+# Cautare web si generare imagini
+# ---------------------------------------------------------------------------
 def search_web_and_youtube(query):
     parts = []
     q_low = query.lower()
@@ -428,16 +571,26 @@ def search_web_and_youtube(query):
     return "\n".join(parts).strip()
 
 
+SEARCH_RE = re.compile(
+    r"\b(cauta|pe net|pe internet|google|youtube|wikipedia|stiri|vremea|pretul|pret|cine e|cine este)\b"
+)
+IMG_NOUN_RE = re.compile(r"\b(poza|poze|imagine|imagini|desen|ilustratie|logo|picture|image|drawing)\b")
+IMG_VERB_RE = re.compile(r"\b(genereaza|creaza|deseneaza|fa|fa-mi|arata-mi|generate|create|draw|make)\b")
+DRAW_RE = re.compile(r"\b(deseneaza|draw)\b")
+
+
 def wants_search(t):
-    low = t.lower()
-    words = ("cauta", "pe net", "pe internet", "google", "youtube", "wikipedia", "stiri", "vremea", "pret", "cine e", "cine este")
-    return any(w in low for w in words)
+    return bool(SEARCH_RE.search(strip_diacritics((t or "").lower())))
 
 
-def wants_image_generation(t):
-    low = t.lower()
-    words = ("genereaza", "creaza", "deseneaza", "fa o poza", "fa o imagine", "poza cu", "generate image", "draw ")
-    return any(w in low for w in words)
+def wants_image_generation(t, has_image=False):
+    # Daca utilizatorul a atasat o imagine, vrea de obicei analiza, nu generare.
+    if has_image:
+        return False
+    low = strip_diacritics((t or "").lower())
+    if DRAW_RE.search(low):
+        return True
+    return bool(IMG_NOUN_RE.search(low) and IMG_VERB_RE.search(low))
 
 
 def generate_image_data_uri(prompt):
@@ -491,6 +644,9 @@ def generate_image_data_uri(prompt):
     return "data:image/svg+xml;base64," + base64.b64encode(svg.encode()).decode(), f"Schita locala pentru: {clean_p}"
 
 
+# ---------------------------------------------------------------------------
+# Pagini si autentificare
+# ---------------------------------------------------------------------------
 @app.get("/")
 def index():
     init_db()
@@ -504,15 +660,22 @@ def index():
 
 @app.post("/api/auth/register")
 def api_register():
+    if check_and_record(f"reg:{client_ip()}", 5, 3600):
+        return jsonify({"error": "Prea multe conturi create de pe aceasta conexiune. Incearca mai tarziu."}), 429
+
     data = request.get_json(silent=True) or {}
     email = normalize_email(data.get("email") or "")
-    name = (data.get("name") or "").strip()
+    name = (data.get("name") or "").strip()[:60]
     pw = data.get("password") or ""
 
-    if not email or "@" not in email or "." not in email.split("@")[-1]:
-        return jsonify({"error": "Adresa invalida. Foloseste nume@yoyoai.com."}), 400
-    if len(pw) < 4:
-        return jsonify({"error": "Parola trebuie sa aiba minim 4 caractere."}), 400
+    if email == FOUNDER_EMAIL:
+        return jsonify({"error": "Aceasta adresa este rezervata."}), 400
+    if not EMAIL_RE.match(email):
+        return jsonify({"error": "Adresa invalida. Foloseste nume@yoyoai.com (litere, cifre, . _ -)."}), 400
+    if len(pw) < MIN_PASSWORD_LEN:
+        return jsonify({"error": f"Parola trebuie sa aiba minim {MIN_PASSWORD_LEN} caractere."}), 400
+    if len(pw) > 200:
+        return jsonify({"error": "Parola este prea lunga."}), 400
     if not name:
         name = email.split("@")[0].replace(".", " ").replace("_", " ").title()
 
@@ -520,19 +683,17 @@ def api_register():
     if db.execute("SELECT id FROM users WHERE email = ?", (email,)).fetchone():
         return jsonify({"error": "Contul exista deja."}), 409
 
-    founder = email == FOUNDER_EMAIL
-    if founder and db.is_pg:
-        f_val = True
-    elif founder:
-        f_val = 1
-    else:
-        f_val = False if db.is_pg else 0
-
-    uid = _insert_id(
-        db,
-        "INSERT INTO users (email, name, password_hash, is_founder) VALUES (?, ?, ?, ?)",
-        (email, name, generate_password_hash(pw), f_val),
-    )
+    f_val = False if db.is_pg else 0
+    try:
+        uid = _insert_id(
+            db,
+            "INSERT INTO users (email, name, password_hash, is_founder) VALUES (?, ?, ?, ?)",
+            (email, name, generate_password_hash(pw), f_val),
+        )
+    except Exception as exc:
+        if "unique" in str(exc).lower() or "integrity" in type(exc).__name__.lower():
+            return jsonify({"error": "Contul exista deja."}), 409
+        raise
     cid = _insert_id(
         db,
         "INSERT INTO conversations (user_id, title) VALUES (?, ?)",
@@ -540,10 +701,11 @@ def api_register():
     )
     db.commit()
     session.clear()
+    session.permanent = True
     session["user_id"] = uid
     return jsonify({
         "ok": True,
-        "user": {"id": uid, "email": email, "name": name, "is_founder": founder},
+        "user": {"id": uid, "email": email, "name": name, "is_founder": False},
         "active_conversation_id": cid,
     })
 
@@ -557,15 +719,24 @@ def api_login():
     if not email or not pw:
         return jsonify({"error": "Completeaza adresa si parola."}), 400
 
+    ip_key = f"loginip:{client_ip()}"
+    mail_key = f"login:{email}"
+    if is_limited(mail_key, 8, 900) or is_limited(ip_key, 30, 900):
+        return jsonify({"error": "Prea multe incercari esuate. Mai incearca peste 15 minute."}), 429
+
     cur = get_db().execute(
         "SELECT id, email, name, password_hash, is_founder FROM users WHERE email = ?",
         (email,),
     )
     row = _row_to_dict(cur, cur.fetchone())
     if not row or not check_password_hash(row["password_hash"], pw):
+        record_hit(mail_key, 900)
+        record_hit(ip_key, 900)
         return jsonify({"error": "Adresa sau parola incorecta."}), 401
 
+    clear_hits(mail_key)
     session.clear()
+    session.permanent = True
     session["user_id"] = row["id"]
     conv = ensure_user_conversation(row["id"])
     return jsonify({
@@ -586,22 +757,29 @@ def api_logout():
     return jsonify({"ok": True})
 
 
-@app.get("/api/conversations")
-@login_required_api
-def list_conversations():
-    uid = g.current_user["id"]
-    db = get_db()
+# ---------------------------------------------------------------------------
+# Conversatii
+# ---------------------------------------------------------------------------
+def _list_conversations_rows(db, uid):
     cur = db.execute(
         "SELECT c.id, c.title, c.updated_at, "
         "(SELECT COUNT(*) FROM messages m WHERE m.conversation_id = c.id) AS message_count "
         "FROM conversations c WHERE c.user_id = ? ORDER BY c.updated_at DESC, c.id DESC",
         (uid,),
     )
-    active = ensure_user_conversation(uid)
+    return _rows_to_dicts(cur, cur.fetchall())
+
+
+@app.get("/api/conversations")
+@login_required_api
+def list_conversations():
+    uid = g.current_user["id"]
+    db = get_db()
+    active = ensure_user_conversation(uid)  # intai ne asiguram ca exista una, apoi listam
     s = get_settings_map()
     return jsonify({
         "user": g.current_user,
-        "conversations": _rows_to_dicts(cur, cur.fetchall()),
+        "conversations": _list_conversations_rows(db, uid),
         "active_conversation": active,
         "messages": get_conversation_messages(uid, active["id"]),
         "global_chat": get_global_chat_messages(30),
@@ -649,32 +827,37 @@ def delete_conversation(conv_id):
     db.execute("DELETE FROM conversations WHERE id = ? AND user_id = ?", (conv_id, uid))
     db.commit()
     nxt = ensure_user_conversation(uid)
-    cur_all = db.execute(
-        "SELECT c.id, c.title, c.updated_at, "
-        "(SELECT COUNT(*) FROM messages m WHERE m.conversation_id = c.id) AS message_count "
-        "FROM conversations c WHERE c.user_id = ? ORDER BY c.updated_at DESC, c.id DESC",
-        (uid,),
-    )
     return jsonify({
         "ok": True,
-        "conversations": _rows_to_dicts(cur_all, cur_all.fetchall()),
+        "conversations": _list_conversations_rows(db, uid),
         "active_conversation": nxt,
         "messages": get_conversation_messages(uid, nxt["id"]),
     })
 
 
+# ---------------------------------------------------------------------------
+# Chat
+# ---------------------------------------------------------------------------
 @app.post("/api/chat")
 @login_required_api
 def chat():
     uid = g.current_user["id"]
+
+    if check_and_record(f"chat:{uid}", 20, 60) or check_and_record(f"chatday:{uid}", 300, 86400):
+        return jsonify({"reply": "Ai trimis prea multe mesaje intr-un timp scurt. Asteapta putin si incearca din nou."})
+
     data = request.get_json(silent=True) or {}
     msg = (data.get("message") or "").strip()
-    att_name = (data.get("attachment_name") or "").strip()
-    att_txt = (data.get("attachment_text") or "").strip()
+    att_name = (data.get("attachment_name") or "").strip()[:120]
+    att_txt = (data.get("attachment_text") or "").strip()[:MAX_ATT_TEXT_CHARS]
     img = (data.get("image_data") or "").strip()
 
     if not msg and not att_name and not img:
         return jsonify({"reply": "Scrie un mesaj sau ataseaza o imagine/fisier."})
+    if len(msg) > MAX_MSG_CHARS:
+        return jsonify({"reply": f"Mesajul este prea lung (maxim {MAX_MSG_CHARS} de caractere)."})
+    if img and (len(img) > MAX_IMAGE_CHARS or not IMAGE_DATA_RE.match(img)):
+        return jsonify({"reply": "Imaginea nu este acceptata (foloseste PNG, JPG, WEBP sau GIF, sub ~4 MB)."})
 
     eff = msg or (f"Analizeaza atasamentul: {att_name}" if att_name else "Analizeaza imaginea.")
     conv = ensure_user_conversation(uid, data.get("conversation_id"))
@@ -698,7 +881,7 @@ def chat():
     )
     db.commit()
 
-    if wants_image_generation(eff):
+    if wants_image_generation(eff, has_image=bool(img)):
         gen_img, reply = generate_image_data_uri(eff)
         db.execute(
             "INSERT INTO messages (conversation_id, user_id, role, content, attachment_name, image_data) "
@@ -714,8 +897,10 @@ def chat():
         })
 
     search_ctx = search_web_and_youtube(eff) if wants_search(eff) else ""
+    store_reply = True
     if not GROQ_API_KEY:
         reply = "Cheia GROQ_API_KEY nu este configurata pe server." + ("\n\n" + search_ctx if search_ctx else "")
+        store_reply = False
     else:
         sys_p = get_settings_map().get("system_prompt") or DEFAULT_SYSTEM_PROMPT
         extra = []
@@ -726,7 +911,7 @@ def chat():
         prompt = eff + ("\n\n" + "\n\n".join(extra) if extra else "")
 
         try:
-            if img.startswith("data:image/"):
+            if img:
                 user_parts = [{"type": "text", "text": prompt}, {"type": "image_url", "image_url": {"url": img}}]
                 comp = client.chat.completions.create(
                     model=VISION_MODEL,
@@ -752,21 +937,27 @@ def chat():
                 )
             reply = (comp.choices[0].message.content or "").strip() or "Am notat."
         except Exception:
+            log.exception("Eroare la apelul catre modelul AI")
             reply = "Intrerupere temporara la model. Mai incearca o data."
+            store_reply = False  # nu salvam erorile in istoricul conversatiei
 
-    db.execute(
-        "INSERT INTO messages (conversation_id, user_id, role, content) VALUES (?, ?, 'assistant', ?)",
-        (cid, uid, reply),
-    )
-    db.execute(
-        "UPDATE conversations SET updated_at = CURRENT_TIMESTAMP WHERE id = ? AND user_id = ?",
-        (cid, uid),
-    )
-    db.commit()
+    if store_reply:
+        db.execute(
+            "INSERT INTO messages (conversation_id, user_id, role, content) VALUES (?, ?, 'assistant', ?)",
+            (cid, uid, reply),
+        )
+        db.execute(
+            "UPDATE conversations SET updated_at = CURRENT_TIMESTAMP WHERE id = ? AND user_id = ?",
+            (cid, uid),
+        )
+        db.commit()
     cur_c = db.execute("SELECT id, title, updated_at FROM conversations WHERE id = ?", (cid,))
     return jsonify({"reply": reply, "conversation": _row_to_dict(cur_c, cur_c.fetchone())})
 
 
+# ---------------------------------------------------------------------------
+# Admin (toate rutele verifica pe server ca utilizatorul este fondator)
+# ---------------------------------------------------------------------------
 @app.get("/api/admin/overview")
 @founder_required_api
 def admin_overview():
@@ -795,7 +986,7 @@ def admin_overview():
 @founder_required_api
 def admin_post_global_chat():
     data = request.get_json(silent=True) or {}
-    content = (data.get("content") or "").strip()
+    content = (data.get("content") or "").strip()[:1000]
     if not content:
         return jsonify({"error": "Scrie un mesaj global."}), 400
     db = get_db()
@@ -836,8 +1027,8 @@ def admin_v2_get():
 @founder_required_api
 def admin_v2_add_item():
     data = request.get_json(silent=True) or {}
-    title = (data.get("title") or "").strip() or "Element nou"
-    body = (data.get("body") or "").strip()
+    title = (data.get("title") or "").strip()[:120] or "Element nou"
+    body = (data.get("body") or "").strip()[:4000]
     if not body:
         return jsonify({"error": "Completeaza continutul."}), 400
     db = get_db()
@@ -890,9 +1081,9 @@ def admin_delete_conversation(target_conv_id):
 def admin_update_settings():
     data = request.get_json(silent=True) or {}
     updates = {
-        "welcome_msg": (data.get("welcome_msg") or "").strip() or DEFAULT_WELCOME,
-        "announcement": (data.get("announcement") or "").strip(),
-        "system_prompt": (data.get("system_prompt") or "").strip() or DEFAULT_SYSTEM_PROMPT,
+        "welcome_msg": (data.get("welcome_msg") or "").strip()[:500] or DEFAULT_WELCOME,
+        "announcement": (data.get("announcement") or "").strip()[:300],
+        "system_prompt": (data.get("system_prompt") or "").strip()[:4000] or DEFAULT_SYSTEM_PROMPT,
     }
     db = get_db()
     for key, val in updates.items():
