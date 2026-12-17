@@ -4,7 +4,15 @@ services:
     runtime: python
     plan: free
     buildCommand: pip install -r requirements.txt
-    startCommand: gunicorn app:app
+    startCommand: gunicorn app:app --workers 1 --threads 4 --timeout 120
     envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.3
+      - key: SECRET_KEY
+        generateValue: true
       - key: GROQ_API_KEY
+        sync: false
+      - key: FOUNDER_PASSWORD
+        sync: false
+      - key: DATABASE_URL
         sync: false
