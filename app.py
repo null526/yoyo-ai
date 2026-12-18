@@ -55,6 +55,8 @@ FOUNDER_EMAIL = "fondator@yoyoai.com"
 FOUNDER_PASSWORD = (os.environ.get("FOUNDER_PASSWORD") or "").strip()
 FOUNDER_NAME = "Radut Yanys Andrei"
 DEFAULT_WELCOME = "Salut! Sunt yoyoAI. Cu ce te pot ajuta azi?"
+DEFAULT_MAINT = "Site-ul este in mentenanta. Revenim in curand!"
+ROLES = ("member", "staff", "moderator")
 DEFAULT_SYSTEM_PROMPT = (
     "Esti yoyoAI, un asistent conversational prietenos, clar si util. "
     "Raspunzi in limba in care scrie utilizatorul (de obicei romana), natural si complet."
@@ -249,8 +251,23 @@ def _apply_schema(db):
         f"created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)"
     )
 
-    for stmt in (q_users, q_convs, q_msgs, q_settings, q_gchat, q_v2):
+    q_search = (
+        f"CREATE TABLE IF NOT EXISTS search_log ("
+        f"id {pk}, user_email TEXT NOT NULL, query TEXT NOT NULL, "
+        f"created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)"
+    )
+    q_stats = (
+        "CREATE TABLE IF NOT EXISTS site_stats ("
+        "day TEXT PRIMARY KEY, visits INTEGER NOT NULL DEFAULT 0, anon INTEGER NOT NULL DEFAULT 0)"
+    )
+    for stmt in (q_users, q_convs, q_msgs, q_settings, q_gchat, q_v2, q_search, q_stats):
         db.execute(stmt)
+    if db.is_pg:
+        db.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS role TEXT NOT NULL DEFAULT 'member'")
+    else:
+        cols = [r[1] for r in db.execute("PRAGMA table_info(users)").fetchall()]
+        if "role" not in cols:
+            db.execute("ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'member'")
     db.commit()
 
 
@@ -294,6 +311,8 @@ def seed_founder_and_settings(db):
         "welcome_msg": DEFAULT_WELCOME,
         "system_prompt": DEFAULT_SYSTEM_PROMPT,
         "announcement": "",
+        "maintenance": "0",
+        "maintenance_msg": DEFAULT_MAINT,
     }
     for key, val in defaults.items():
         if not db.execute("SELECT setting_key FROM app_settings WHERE setting_key = ?", (key,)).fetchone():
@@ -388,6 +407,8 @@ def get_settings_map():
         "welcome_msg": DEFAULT_WELCOME,
         "system_prompt": DEFAULT_SYSTEM_PROMPT,
         "announcement": "",
+        "maintenance": "0",
+        "maintenance_msg": DEFAULT_MAINT,
     }
     rows = get_db().execute("SELECT setting_key, setting_value FROM app_settings").fetchall()
     for r in rows:
@@ -395,7 +416,7 @@ def get_settings_map():
     return out
 
 
-BLOCK_TYPES = {"title", "text", "table", "image", "button", "line"}
+BLOCK_TYPES = {"title", "text", "table", "image", "button", "line", "card"}
 
 
 def clean_blocks(raw):
@@ -405,6 +426,8 @@ def clean_blocks(raw):
             continue
         t = b["type"]
         item = {"type": t, "text": str(b.get("text") or "")[:2000]}
+        if t == "card":
+            item["title"] = str(b.get("title") or "")[:200]
         if t in ("image", "button"):
             url = str(b.get("url") or "")[:500]
             item["url"] = url if url.startswith("https://") else ""
@@ -423,6 +446,50 @@ def load_blocks():
         return clean_blocks(json.loads(row[0]))
     except ValueError:
         return None
+
+
+def user_role(row):
+    return "admin" if check_is_founder(row) else (row.get("role") or "member")
+
+
+def maintenance_state():
+    s = get_settings_map()
+    return s.get("maintenance") == "1", s.get("maintenance_msg") or DEFAULT_MAINT
+
+
+def record_visit(db, anon):
+    day = time.strftime("%Y-%m-%d", time.gmtime())
+    a = 1 if anon else 0
+    try:
+        cur = db.execute("UPDATE site_stats SET visits = visits + 1, anon = anon + ? WHERE day = ?", (a, day))
+        if cur.rowcount == 0:
+            db.execute("INSERT INTO site_stats (day, visits, anon) VALUES (?, 1, ?)", (day, a))
+        db.commit()
+    except Exception:
+        try:
+            db.conn.rollback()
+        except Exception:
+            pass
+
+
+def collect_stats(db):
+    def one(q, p=()):
+        r = db.execute(q, p).fetchone()
+        return int(r[0] or 0) if r else 0
+
+    day = time.strftime("%Y-%m-%d", time.gmtime())
+    return {
+        "users": one("SELECT COUNT(*) FROM users"),
+        "members": one("SELECT COUNT(*) FROM users WHERE role = 'member' AND email <> ?", (FOUNDER_EMAIL,)),
+        "staff": one("SELECT COUNT(*) FROM users WHERE role = 'staff'"),
+        "moderators": one("SELECT COUNT(*) FROM users WHERE role = 'moderator'"),
+        "conversations": one("SELECT COUNT(*) FROM conversations"),
+        "messages": one("SELECT COUNT(*) FROM messages"),
+        "visits_today": one("SELECT visits FROM site_stats WHERE day = ?", (day,)),
+        "anon_today": one("SELECT anon FROM site_stats WHERE day = ?", (day,)),
+        "visits_total": one("SELECT SUM(visits) FROM site_stats"),
+        "anon_total": one("SELECT SUM(anon) FROM site_stats"),
+    }
 
 
 def get_global_chat_messages(limit=30):
@@ -463,7 +530,7 @@ def get_current_user():
     if not uid:
         return None
     cur = get_db().execute(
-        "SELECT id, email, name, is_founder FROM users WHERE id = ?",
+        "SELECT id, email, name, is_founder, role FROM users WHERE id = ?",
         (uid,),
     )
     row = _row_to_dict(cur, cur.fetchone())
@@ -475,6 +542,7 @@ def get_current_user():
         "email": row["email"],
         "name": row["name"],
         "is_founder": check_is_founder(row),
+        "role": user_role(row),
     }
 
 
@@ -484,6 +552,9 @@ def login_required_api(fn):
         u = get_current_user()
         if not u:
             return jsonify({"error": "Autentificare necesara.", "auth_required": True}), 401
+        on, msg = maintenance_state()
+        if on and not u["is_founder"]:
+            return jsonify({"error": msg, "maintenance": True}), 503
         g.current_user = u
         return fn(*args, **kwargs)
 
@@ -681,6 +752,7 @@ def generate_image_data_uri(prompt):
 @app.get("/")
 def index():
     init_db()
+    record_visit(get_db(), not session.get("user_id"))
     s = get_settings_map()
     return render_template(
         "index.html",
@@ -693,6 +765,9 @@ def index():
 def api_register():
     if check_and_record(f"reg:{client_ip()}", 5, 3600):
         return jsonify({"error": "Prea multe conturi create de pe aceasta conexiune. Incearca mai tarziu."}), 429
+    on, msg = maintenance_state()
+    if on:
+        return jsonify({"error": msg, "maintenance": True}), 503
 
     data = request.get_json(silent=True) or {}
     email = normalize_email(data.get("email") or "")
@@ -736,7 +811,7 @@ def api_register():
     session["user_id"] = uid
     return jsonify({
         "ok": True,
-        "user": {"id": uid, "email": email, "name": name, "is_founder": False},
+        "user": {"id": uid, "email": email, "name": name, "is_founder": False, "role": "member"},
         "active_conversation_id": cid,
     })
 
@@ -756,7 +831,7 @@ def api_login():
         return jsonify({"error": "Prea multe incercari esuate. Mai incearca peste 15 minute."}), 429
 
     cur = get_db().execute(
-        "SELECT id, email, name, password_hash, is_founder FROM users WHERE email = ?",
+        "SELECT id, email, name, password_hash, is_founder, role FROM users WHERE email = ?",
         (email,),
     )
     row = _row_to_dict(cur, cur.fetchone())
@@ -766,6 +841,9 @@ def api_login():
         return jsonify({"error": "Adresa sau parola incorecta."}), 401
 
     clear_hits(mail_key)
+    on, msg = maintenance_state()
+    if on and not check_is_founder(row):
+        return jsonify({"error": msg, "maintenance": True}), 503
     session.clear()
     session.permanent = True
     session["user_id"] = row["id"]
@@ -777,6 +855,7 @@ def api_login():
             "email": row["email"],
             "name": row["name"],
             "is_founder": check_is_founder(row),
+            "role": user_role(row),
         },
         "active_conversation_id": conv["id"],
     })
@@ -928,7 +1007,11 @@ def chat():
             "conversation": _row_to_dict(cur_c, cur_c.fetchone()),
         })
 
-    search_ctx = search_web_and_youtube(eff) if wants_search(eff) else ""
+    do_search = wants_search(eff)
+    if do_search:
+        db.execute("INSERT INTO search_log (user_email, query) VALUES (?, ?)", (g.current_user["email"], eff[:300]))
+        db.commit()
+    search_ctx = search_web_and_youtube(eff) if do_search else ""
     store_reply = True
     if not GROQ_API_KEY:
         reply = "Cheia GROQ_API_KEY nu este configurata pe server." + ("\n\n" + search_ctx if search_ctx else "")
@@ -995,7 +1078,7 @@ def chat():
 def admin_overview():
     db = get_db()
     cur_u = db.execute(
-        "SELECT u.id, u.email, u.name, u.is_founder, u.created_at, "
+        "SELECT u.id, u.email, u.name, u.is_founder, u.role, u.created_at, "
         "(SELECT COUNT(*) FROM conversations c WHERE c.user_id = u.id) AS conv_count "
         "FROM users u ORDER BY u.id ASC"
     )
@@ -1011,6 +1094,9 @@ def admin_overview():
         "conversations": _rows_to_dicts(cur_c, cur_c.fetchall()),
         "global_chat": get_global_chat_messages(50),
         "settings": get_settings_map(),
+        "stats": collect_stats(db),
+        "searches": _rows_to_dicts(*(lambda c: (c, c.fetchall()))(
+            db.execute("SELECT user_email, query, created_at FROM search_log ORDER BY id DESC LIMIT 50"))),
     })
 
 
@@ -1108,6 +1194,34 @@ def admin_delete_conversation(target_conv_id):
     return jsonify({"ok": True})
 
 
+@app.get("/api/status")
+def api_status():
+    s = get_settings_map()
+    return jsonify({
+        "maintenance": s.get("maintenance") == "1",
+        "message": s.get("maintenance_msg") or DEFAULT_MAINT,
+        "announcement": s.get("announcement", ""),
+    })
+
+
+@app.post("/api/admin/users/<int:target_id>/role")
+@founder_required_api
+def admin_set_role(target_id):
+    role = (request.get_json(silent=True) or {}).get("role")
+    if role not in ROLES:
+        return jsonify({"error": "Grad invalid."}), 400
+    db = get_db()
+    cur = db.execute("SELECT id, email FROM users WHERE id = ?", (target_id,))
+    row = _row_to_dict(cur, cur.fetchone())
+    if not row:
+        return jsonify({"error": "Utilizatorul nu exista."}), 404
+    if str(row["email"]).lower() == FOUNDER_EMAIL:
+        return jsonify({"error": "Gradul fondatorului nu se schimba."}), 400
+    db.execute("UPDATE users SET role = ? WHERE id = ?", (role, target_id))
+    db.commit()
+    return jsonify({"ok": True})
+
+
 @app.post("/api/admin/blocks")
 @founder_required_api
 def admin_save_blocks():
@@ -1132,6 +1246,10 @@ def admin_update_settings():
         "announcement": (data.get("announcement") or "").strip()[:300],
         "system_prompt": (data.get("system_prompt") or "").strip()[:4000] or DEFAULT_SYSTEM_PROMPT,
     }
+    if "maintenance" in data:
+        updates["maintenance"] = "1" if data.get("maintenance") else "0"
+    if "maintenance_msg" in data:
+        updates["maintenance_msg"] = (data.get("maintenance_msg") or "").strip()[:300] or DEFAULT_MAINT
     db = get_db()
     for key, val in updates.items():
         if db.execute("SELECT setting_key FROM app_settings WHERE setting_key = ?", (key,)).fetchone():
