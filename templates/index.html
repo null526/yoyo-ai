@@ -4,6 +4,14 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>yoyoAI</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#000000">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="yoyoAI">
+<link rel="apple-touch-icon" href="/pwa/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="/pwa/icon-192.png">
 <style>
 :root{--bg:#000;--fg:#fff;--mut:#8a8a8a;--line:#262626;--card:#0e0e0e}
 body.light{--bg:#fff;--fg:#000;--mut:#6b6b6b;--line:#e3e3e3;--card:#f5f5f5}
@@ -78,6 +86,7 @@ main{flex:1;min-height:0;display:flex}
 #ctx hr{border:0;border-top:1px solid var(--line);margin:4px 0}
 .li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line);font-size:13px}
 h3{margin:26px 0 8px}
+header{padding-top:max(10px,env(safe-area-inset-top))}body{padding-bottom:env(safe-area-inset-bottom)}
 .card{border:1px solid var(--line);border-radius:14px;padding:14px 16px;background:var(--card)}.card h4{margin:0 0 6px;font-size:17px}.card p{margin:0}
 select{background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:5px 6px;margin-right:6px}
 .stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px}.st{border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column}.st b{font-size:22px}
@@ -107,6 +116,7 @@ select{background:var(--bg);color:var(--fg);border:1px solid var(--line);border-
       <button data-v="chat">Chat</button>
       <button data-v="admin" class="fo hidden">Admin</button>
     </nav>
+    <button id="inst" class="btn ghost sm hidden">⬇ Instalează</button>
     <span id="rk" class="mut"></span>
     <button id="th" class="btn ghost sm" title="Alb / negru">◐</button>
     <button id="lo" class="btn ghost sm">Ieși</button>
@@ -418,6 +428,19 @@ $('a-save').onclick=async()=>{
   const r=await api('/api/admin/settings','POST',{announcement:$('a-ann').value.trim(),welcome_msg:$('a-wel').value.trim(),system_prompt:$('a-sys').value.trim(),maintenance:$('a-mt').checked,maintenance_msg:$('a-mm').value.trim()});
   if(r.ok){WEL=r.d.settings.welcome_msg;ann(r.d.settings.announcement);$('a-st').textContent='Salvat!'}else $('a-st').textContent='Eroare la salvare.';
 };
+
+/* ---------- aplicatie instalabila ---------- */
+let dp=null;
+const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+const ios=/iphone|ipad|ipod/i.test(navigator.userAgent);
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();dp=e;if(!standalone)$('inst').classList.remove('hidden')});
+addEventListener('appinstalled',()=>{dp=null;$('inst').classList.add('hidden')});
+if(ios&&!standalone)$('inst').classList.remove('hidden');
+$('inst').onclick=async()=>{
+  if(dp){dp.prompt();await dp.userChoice;dp=null;$('inst').classList.add('hidden')}
+  else alert('Pe iPhone: în Safari apasă butonul Partajare, apoi „Adaugă pe ecranul de pornire”.');
+};
+if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));
 
 setMode('register');boot();
 })();
