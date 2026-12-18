@@ -12,7 +12,7 @@ import urllib.parse
 from functools import wraps
 
 import requests
-from flask import Flask, g, jsonify, render_template, request, session
+from flask import Flask, abort, g, jsonify, render_template, request, send_from_directory, session
 from openai import OpenAI
 from werkzeug.security import check_password_hash, generate_password_hash
 
@@ -387,6 +387,36 @@ def server_error(e):
     if request.path.startswith("/api/"):
         return jsonify({"error": "Eroare interna. Incearca din nou."}), 500
     return "Eroare interna.", 500
+
+
+PWA_FILES = {
+    "icon-192.png": "image/png",
+    "icon-512.png": "image/png",
+    "icon-maskable.png": "image/png",
+    "apple-touch-icon.png": "image/png",
+    "offline.html": "text/html",
+}
+
+
+@app.get("/sw.js")
+def pwa_sw():
+    resp = send_from_directory(app.root_path, "sw.js", mimetype="application/javascript")
+    resp.headers["Cache-Control"] = "no-cache"
+    return resp
+
+
+@app.get("/manifest.webmanifest")
+def pwa_manifest():
+    return send_from_directory(app.root_path, "manifest.webmanifest", mimetype="application/manifest+json")
+
+
+@app.get("/pwa/<name>")
+def pwa_file(name):
+    if name not in PWA_FILES:
+        abort(404)
+    resp = send_from_directory(app.root_path, name, mimetype=PWA_FILES[name])
+    resp.headers["Cache-Control"] = "public, max-age=86400"
+    return resp
 
 
 @app.get("/healthz")
