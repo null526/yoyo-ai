@@ -1,4 +1,5 @@
 import base64
+import json
 import logging
 import os
 import re
@@ -394,6 +395,36 @@ def get_settings_map():
     return out
 
 
+BLOCK_TYPES = {"title", "text", "table", "image", "button", "line"}
+
+
+def clean_blocks(raw):
+    out = []
+    for b in (raw if isinstance(raw, list) else [])[:60]:
+        if not isinstance(b, dict) or b.get("type") not in BLOCK_TYPES:
+            continue
+        t = b["type"]
+        item = {"type": t, "text": str(b.get("text") or "")[:2000]}
+        if t in ("image", "button"):
+            url = str(b.get("url") or "")[:500]
+            item["url"] = url if url.startswith("https://") else ""
+        if t == "table":
+            rows = [[str(c)[:200] for c in r[:8]] for r in (b.get("rows") or [])[:30] if isinstance(r, list)]
+            item["rows"] = rows or [["", ""], ["", ""]]
+        out.append(item)
+    return out
+
+
+def load_blocks():
+    row = get_db().execute("SELECT setting_value FROM app_settings WHERE setting_key = ?", ("page_blocks",)).fetchone()
+    if not row:
+        return None
+    try:
+        return clean_blocks(json.loads(row[0]))
+    except ValueError:
+        return None
+
+
 def get_global_chat_messages(limit=30):
     cur = get_db().execute(
         "SELECT id, author, content, created_at FROM global_chat ORDER BY id DESC LIMIT ?",
@@ -785,6 +816,7 @@ def list_conversations():
         "global_chat": get_global_chat_messages(30),
         "welcome_msg": s.get("welcome_msg", DEFAULT_WELCOME),
         "announcement": s.get("announcement", ""),
+        "blocks": load_blocks(),
     })
 
 
@@ -1074,6 +1106,21 @@ def admin_delete_conversation(target_conv_id):
     db.execute("DELETE FROM conversations WHERE id = ?", (target_conv_id,))
     db.commit()
     return jsonify({"ok": True})
+
+
+@app.post("/api/admin/blocks")
+@founder_required_api
+def admin_save_blocks():
+    data = request.get_json(silent=True) or {}
+    blocks = clean_blocks(data.get("blocks"))
+    val = json.dumps(blocks, ensure_ascii=False)
+    db = get_db()
+    if db.execute("SELECT setting_key FROM app_settings WHERE setting_key = ?", ("page_blocks",)).fetchone():
+        db.execute("UPDATE app_settings SET setting_value = ? WHERE setting_key = ?", (val, "page_blocks"))
+    else:
+        db.execute("INSERT INTO app_settings (setting_key, setting_value) VALUES (?, ?)", ("page_blocks", val))
+    db.commit()
+    return jsonify({"ok": True, "blocks": blocks})
 
 
 @app.post("/api/admin/settings")
