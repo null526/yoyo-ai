@@ -77,6 +77,9 @@ main{flex:1;min-height:0;display:flex}
 #ctx hr{border:0;border-top:1px solid var(--line);margin:4px 0}
 .li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line);font-size:13px}
 h3{margin:26px 0 8px}
+.card{border:1px solid var(--line);border-radius:14px;padding:14px 16px;background:var(--card)}.card h4{margin:0 0 6px;font-size:17px}.card p{margin:0}
+select{background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:5px 6px;margin-right:6px}
+.stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px}.st{border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column}.st b{font-size:22px}
 @media(max-width:800px){.chatgrid{grid-template-columns:1fr;grid-template-rows:auto 1fr}.side{border-right:0;border-bottom:1px solid var(--line);flex-direction:row;align-items:center}#cl{flex-direction:row}.ci{flex-shrink:0;max-width:170px}.home{padding-left:36px}}
 </style>
 </head>
@@ -92,21 +95,23 @@ h3{margin:26px 0 8px}
   <label class="mut">Parola (minim 8 caractere)</label><input id="pw" type="password" autocomplete="current-password">
   <button id="go" class="btn" style="width:100%">Creează contul</button>
   <div id="fb"></div>
+  <p class="mut" style="font-size:12px;text-align:center;margin:12px 0 0">Administratorul poate vedea căutările făcute pe site și titlurile conversațiilor.</p>
 </div>
 
 <div id="app" class="hidden" style="display:flex;flex-direction:column;flex:1;min-height:0">
   <header>
     <div class="logo">yoyo<b>AI</b></div>
     <nav>
-      <button data-v="chat" class="on">Chat</button>
-      <button data-v="home">Acasă</button>
+      <button data-v="home" class="on">Acasă</button>
+      <button data-v="chat">Chat</button>
       <button data-v="admin" class="fo hidden">Admin</button>
     </nav>
+    <span id="rk" class="mut"></span>
     <button id="th" class="btn ghost sm" title="Alb / negru">◐</button>
     <button id="lo" class="btn ghost sm">Ieși</button>
   </header>
   <main>
-    <section id="v-chat" class="view" style="overflow:hidden">
+    <section id="v-chat" class="view hidden" style="overflow:hidden">
       <div class="chatgrid">
         <aside class="side"><button id="nc" class="btn sm">+ Chat nou</button><div id="cl"></div></aside>
         <div class="cp">
@@ -121,14 +126,19 @@ h3{margin:26px 0 8px}
         </div>
       </div>
     </section>
-    <section id="v-home" class="view hidden"><div id="home" class="home"></div></section>
+    <section id="v-home" class="view"><div id="home" class="home"></div></section>
     <section id="v-admin" class="view hidden"><div class="wrap">
-      <h3 style="margin-top:0">Setări site</h3>
-      <label class="mut">Anunț global</label><input id="a-ann">
-      <label class="mut">Mesaj de bun venit</label><input id="a-wel">
+      <h3 style="margin-top:0">Statistici</h3><div id="a-stats" class="stats"></div>
+      <h3>Mentenanță</h3>
+      <label class="mut" style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><input type="checkbox" id="a-mt" style="width:auto;margin:0">Site în mentenanță (doar tu ai acces)</label>
+      <input id="a-mm" placeholder="Mesajul afișat utilizatorilor">
+      <h3>Anunț global</h3><input id="a-ann" placeholder="Apare sus, pe toate paginile">
+      <h3>Setări AI</h3>
+      <label class="mut">Mesaj de bun venit în chat</label><input id="a-wel">
       <label class="mut">Instrucțiune sistem</label><textarea id="a-sys" rows="3"></textarea>
-      <button id="a-save" class="btn">Salvează</button> <span id="a-st" class="mut"></span>
-      <h3>Conturi</h3><div id="a-users"></div>
+      <button id="a-save" class="btn">Salvează tot</button> <span id="a-st" class="mut"></span>
+      <h3>Utilizatori și grade</h3><div id="a-users"></div>
+      <h3>Căutări recente</h3><div id="a-search"></div>
       <h3>Conversații recente</h3><div id="a-convs"></div>
     </div></section>
   </main>
@@ -177,13 +187,19 @@ function show(on){
   $('home').classList.toggle('edit',isF&&on);
 }
 async function boot(){
+  const s=await api('/api/status');if(s.ok&&s.d)ann(s.d.announcement);
   const r=await api('/api/conversations');
-  if(!r.ok){isF=false;show(false);return}
+  if(!r.ok){
+    isF=false;show(false);
+    if(r.d&&r.d.maintenance)fb(r.d.error);else if(s.d&&s.d.maintenance)fb(s.d.message);
+    return;
+  }
   const d=r.d;isF=!!(d.user&&d.user.is_founder);
+  $('rk').textContent='[ '+(RL[d.user.role]||'MEMBRU')+' ]';
   if(d.welcome_msg)WEL=d.welcome_msg;
   ann(d.announcement);blocks=d.blocks;convs=d.conversations||[];
   cid=d.active_conversation&&d.active_conversation.id;
-  show(true);list();msgs(d.messages);renderHome();view('chat');
+  show(true);list();msgs(d.messages);renderHome();view('home');
 }
 
 /* ---------- taburi ---------- */
@@ -263,12 +279,17 @@ function blockEl(b,i){
   else if(b.type==='line')c=mk('hr');
   else if(b.type==='image'){c=mk('img');if(b.url)c.src=b.url;c.alt=b.text||''}
   else if(b.type==='button'){c=mk('a','btn',b.text||'Buton');if(b.url){c.href=b.url;c.target='_blank';c.rel='noopener'}}
+  else if(b.type==='card'){
+    c=mk('div','card');const ch=mk('h4','',b.title||''),cp=mk('p','',b.text);
+    if(isF){editable(ch);ch.dataset.t='title';editable(cp);cp.dataset.t='text'}
+    c.appendChild(ch);c.appendChild(cp);
+  }
   else{
     c=mk('table');const tb=mk('tbody');
     (b.rows||[]).forEach((r,ri)=>{const tr=mk('tr');r.forEach((v,ci)=>{const td=mk('td','',v);td.dataset.r=ri;td.dataset.c=ci;if(isF)editable(td);tr.appendChild(td)});tb.appendChild(tr)});
     c.appendChild(tb);
   }
-  if(isF&&(b.type==='title'||b.type==='text'||b.type==='button')){editable(c);c.dataset.t=1}
+  if(isF&&(b.type==='title'||b.type==='text'||b.type==='button')){editable(c);c.dataset.t='text'}
   d.appendChild(c);
   if(isF)d.appendChild(mk('span','grip','⠿'));
   return d;
@@ -283,7 +304,7 @@ function renderHome(){
 home.addEventListener('focusout',e=>{
   if(!isF)return;const el=e.target,blk=el.closest&&el.closest('.blk');if(!blk)return;
   const b=blocks[+blk.dataset.i];if(!b)return;
-  if(el.dataset.t)b.text=el.textContent;
+  if(el.dataset.t)b[el.dataset.t]=el.textContent;
   else if(el.tagName==='TD')b.rows[+el.dataset.r][+el.dataset.c]=el.textContent;
   save();
 });
@@ -292,7 +313,7 @@ home.addEventListener('focusout',e=>{
 const ctx=$('ctx');
 function ask(msg){const u=prompt(msg+' (trebuie să înceapă cu https://)');return u&&u.startsWith('https://')?u:null}
 function addBlock(t,at){
-  const b={type:t,text:t==='title'?'Titlu nou':t==='text'?'Text nou':t==='button'?'Buton':''};
+  const b={type:t,text:t==='title'?'Titlu nou':t==='text'?'Text nou':t==='button'?'Buton':t==='card'?'Scrie aici...':''};if(t==='card')b.title='Fereastră nouă';
   if(t==='image'){const u=ask('Adresa imaginii');if(!u)return;b.url=u}
   if(t==='button'){const u=ask('Adresa la care duce butonul');if(!u)return;b.url=u}
   if(t==='table')b.rows=[['Coloana 1','Coloana 2','Coloana 3'],['','',''],['','','']];
@@ -301,7 +322,7 @@ function addBlock(t,at){
 function move(i,d){const j=i+d;if(j<0||j>=blocks.length)return;const [m]=blocks.splice(i,1);blocks.splice(j,0,m);save();renderHome()}
 function openMenu(x,y,i){
   const at=i===null?blocks.length:i+1,items=[];
-  [['title','Titlu'],['text','Text'],['table','Tabel'],['image','Imagine'],['button','Buton'],['line','Linie']].forEach(([t,l])=>items.push(['➕ '+l,()=>addBlock(t,at)]));
+  [['card','Fereastră'],['title','Titlu'],['text','Text'],['table','Tabel'],['image','Imagine'],['button','Buton'],['line','Linie']].forEach(([t,l])=>items.push(['➕ '+l,()=>addBlock(t,at)]));
   if(i!==null){
     const b=blocks[i];items.push(null);
     if(b.type==='table'){
@@ -348,25 +369,46 @@ function endDrag(){
 document.addEventListener('pointerup',endDrag);document.addEventListener('pointercancel',endDrag);
 
 /* ---------- admin ---------- */
-function rows(id,items,label,url){
-  const box=$(id);box.innerHTML='';
-  (items||[]).forEach(x=>{
-    const d=mk('div','li');d.appendChild(mk('span','',label(x)));
-    const u=url(x);
-    if(u){const b=mk('button','btn ghost sm','Șterge');b.onclick=async()=>{if(!confirm('Sigur ștergi?'))return;await api(u,'DELETE');loadAdmin()};d.appendChild(b)}
-    box.appendChild(d);
-  });
-}
+const RL={member:'MEMBRU',staff:'STAFF',moderator:'MODERATOR',admin:'ADMIN'};
+function box(id){const b=$(id);b.innerHTML='';return b}
 async function loadAdmin(){
   const r=await api('/api/admin/overview');if(!r.ok)return;
-  const d=r.d,s=d.settings||{};
+  const d=r.d,s=d.settings||{},k=d.stats||{};
   $('a-ann').value=s.announcement||'';$('a-wel').value=s.welcome_msg||'';$('a-sys').value=s.system_prompt||'';
-  rows('a-users',d.users,u=>u.email+' ('+u.name+') — '+u.conv_count+' chat-uri',u=>u.email!=='fondator@yoyoai.com'&&'/api/admin/users/'+u.id);
-  rows('a-convs',d.conversations,c=>c.title+' — '+c.user_email,c=>'/api/admin/conversations/'+c.id);
+  $('a-mt').checked=s.maintenance==='1';$('a-mm').value=s.maintenance_msg||'';
+  const sb=box('a-stats');
+  [['Conturi',k.users],['Membri',k.members],['Staff',k.staff],['Moderatori',k.moderators],['Vizite azi',k.visits_today],['Fără cont azi',k.anon_today],['Vizite total',k.visits_total],['Fără cont total',k.anon_total],['Conversații',k.conversations],['Mesaje',k.messages]]
+    .forEach(([l,v])=>{const e=mk('div','st');e.appendChild(mk('b','',String(v||0)));e.appendChild(mk('span','mut',l));sb.appendChild(e)});
+  const ub=box('a-users');
+  (d.users||[]).forEach(u=>{
+    const row=mk('div','li'),act=mk('span');
+    row.appendChild(mk('span','',u.email+' ('+u.name+') — '+u.conv_count+' chat-uri'));
+    if(u.email==='fondator@yoyoai.com')act.appendChild(mk('b','','[ ADMIN ]'));
+    else{
+      const sel=mk('select');
+      [['member','MEMBRU'],['staff','STAFF'],['moderator','MODERATOR']].forEach(([v,l])=>{const o=mk('option','',l);o.value=v;sel.appendChild(o)});
+      sel.value=u.role||'member';
+      sel.onchange=async()=>{await api('/api/admin/users/'+u.id+'/role','POST',{role:sel.value});loadAdmin()};
+      const del=mk('button','btn ghost sm','Șterge');
+      del.onclick=async()=>{if(!confirm('Sigur ștergi contul?'))return;await api('/api/admin/users/'+u.id,'DELETE');loadAdmin()};
+      act.appendChild(sel);act.appendChild(del);
+    }
+    row.appendChild(act);ub.appendChild(row);
+  });
+  const sr=box('a-search');
+  (d.searches||[]).forEach(x=>{const row=mk('div','li');row.appendChild(mk('span','',x.query));row.appendChild(mk('span','mut',x.user_email));sr.appendChild(row)});
+  if(!(d.searches||[]).length)sr.appendChild(mk('div','mut','Nicio căutare încă.'));
+  const cb=box('a-convs');
+  (d.conversations||[]).forEach(c=>{
+    const row=mk('div','li'),b=mk('button','btn ghost sm','Șterge');
+    row.appendChild(mk('span','',c.title+' — '+c.user_email));
+    b.onclick=async()=>{if(!confirm('Sigur ștergi?'))return;await api('/api/admin/conversations/'+c.id,'DELETE');loadAdmin()};
+    row.appendChild(b);cb.appendChild(row);
+  });
 }
 $('a-save').onclick=async()=>{
   $('a-st').textContent='Se salvează...';
-  const r=await api('/api/admin/settings','POST',{announcement:$('a-ann').value.trim(),welcome_msg:$('a-wel').value.trim(),system_prompt:$('a-sys').value.trim()});
+  const r=await api('/api/admin/settings','POST',{announcement:$('a-ann').value.trim(),welcome_msg:$('a-wel').value.trim(),system_prompt:$('a-sys').value.trim(),maintenance:$('a-mt').checked,maintenance_msg:$('a-mm').value.trim()});
   if(r.ok){WEL=r.d.settings.welcome_msg;ann(r.d.settings.announcement);$('a-st').textContent='Salvat!'}else $('a-st').textContent='Eroare la salvare.';
 };
 
