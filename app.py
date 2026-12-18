@@ -438,8 +438,8 @@ def clean_blocks(raw):
     return out
 
 
-def load_blocks():
-    row = get_db().execute("SELECT setting_value FROM app_settings WHERE setting_key = ?", ("page_blocks",)).fetchone()
+def load_blocks(key="page_blocks"):
+    row = get_db().execute("SELECT setting_value FROM app_settings WHERE setting_key = ?", (key,)).fetchone()
     if not row:
         return None
     try:
@@ -896,6 +896,7 @@ def list_conversations():
         "welcome_msg": s.get("welcome_msg", DEFAULT_WELCOME),
         "announcement": s.get("announcement", ""),
         "blocks": load_blocks(),
+        "chat_blocks": load_blocks("chat_blocks"),
     })
 
 
@@ -1226,13 +1227,14 @@ def admin_set_role(target_id):
 @founder_required_api
 def admin_save_blocks():
     data = request.get_json(silent=True) or {}
+    key = "chat_blocks" if data.get("page") == "chat" else "page_blocks"
     blocks = clean_blocks(data.get("blocks"))
     val = json.dumps(blocks, ensure_ascii=False)
     db = get_db()
-    if db.execute("SELECT setting_key FROM app_settings WHERE setting_key = ?", ("page_blocks",)).fetchone():
-        db.execute("UPDATE app_settings SET setting_value = ? WHERE setting_key = ?", (val, "page_blocks"))
+    if db.execute("SELECT setting_key FROM app_settings WHERE setting_key = ?", (key,)).fetchone():
+        db.execute("UPDATE app_settings SET setting_value = ? WHERE setting_key = ?", (val, key))
     else:
-        db.execute("INSERT INTO app_settings (setting_key, setting_value) VALUES (?, ?)", ("page_blocks", val))
+        db.execute("INSERT INTO app_settings (setting_key, setting_value) VALUES (?, ?)", (key, val))
     db.commit()
     return jsonify({"ok": True, "blocks": blocks})
 
