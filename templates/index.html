@@ -56,6 +56,7 @@ main{flex:1;min-height:0;display:flex}
 #f input{margin:0;flex:1}
 #f .btn{padding:9px 14px}
 .wrap{max-width:780px;margin:0 auto;padding:22px 16px 60px}
+.cb{padding:0 0 0 34px;max-height:36vh;overflow:auto;flex-shrink:0}.cb.edit{min-height:46px;border-bottom:1px dashed var(--line);margin-bottom:8px}
 .home{min-height:70vh;padding:22px 34px 80px}
 .blk{position:relative;padding:6px 0}
 .blk h2{margin:0;font-size:30px;letter-spacing:-.03em}
@@ -115,6 +116,7 @@ select{background:var(--bg);color:var(--fg);border:1px solid var(--line);border-
       <div class="chatgrid">
         <aside class="side"><button id="nc" class="btn sm">+ Chat nou</button><div id="cl"></div></aside>
         <div class="cp">
+          <div id="cblocks" class="cb"></div>
           <div id="chat"></div>
           <div id="ap" class="hidden"><span id="al"></span><button id="ax" class="btn ghost sm">Scoate</button></div>
           <form id="f" action="javascript:void(0)">
@@ -184,7 +186,7 @@ function ann(t){const a=$('ann');a.textContent=(t||'').trim();a.classList.toggle
 function show(on){
   $('auth').classList.toggle('hidden',on);$('app').classList.toggle('hidden',!on);
   document.querySelectorAll('.fo').forEach(x=>x.classList.toggle('hidden',!isF));
-  $('home').classList.toggle('edit',isF&&on);
+  $('home').classList.toggle('edit',isF&&on);$('cblocks').classList.toggle('edit',isF&&on);
 }
 async function boot(){
   const s=await api('/api/status');if(s.ok&&s.d)ann(s.d.announcement);
@@ -197,9 +199,9 @@ async function boot(){
   const d=r.d;isF=!!(d.user&&d.user.is_founder);
   $('rk').textContent='[ '+(RL[d.user.role]||'MEMBRU')+' ]';
   if(d.welcome_msg)WEL=d.welcome_msg;
-  ann(d.announcement);blocks=d.blocks;convs=d.conversations||[];
+  ann(d.announcement);P.home.b=d.blocks;P.chat.b=d.chat_blocks;convs=d.conversations||[];
   cid=d.active_conversation&&d.active_conversation.id;
-  show(true);list();msgs(d.messages);renderHome();view('home');
+  show(true);list();msgs(d.messages);renderAll();view('home');
 }
 
 /* ---------- taburi ---------- */
@@ -267,10 +269,13 @@ $('f').addEventListener('submit',async e=>{
   $('in').disabled=$('sd').disabled=false;$('in').focus();
 });
 
-/* ---------- pagina Acasă: blocuri editabile (doar fondator) ---------- */
-const home=$('home');
-let st;
-function save(){if(!isF)return;clearTimeout(st);st=setTimeout(()=>api('/api/admin/blocks','POST',{blocks}),400)}
+/* ---------- blocuri editabile (doar fondator): pe Acasă și pe Chat ---------- */
+const P={
+  home:{el:$('home'),b:null,hint:'Editor: click dreapta (sau 3 atingeri pe telefon) ca să adaugi, muți sau ștergi. Trage de ⠿ ca să muți.'},
+  chat:{el:$('cblocks'),b:null,hint:'Zona din Chat, o văd toți. Click dreapta / 3 atingeri ca să adaugi.'}
+};
+const ST={};
+function save(k){if(!isF)return;clearTimeout(ST[k]);ST[k]=setTimeout(()=>api('/api/admin/blocks','POST',{page:k,blocks:P[k].b}),400)}
 function editable(el){try{el.contentEditable='plaintext-only'}catch(_){el.contentEditable='true'}}
 function blockEl(b,i){
   const d=mk('div','blk');d.dataset.i=i;let c;
@@ -294,77 +299,79 @@ function blockEl(b,i){
   if(isF)d.appendChild(mk('span','grip','⠿'));
   return d;
 }
-function renderHome(){
-  home.innerHTML='';
-  if(blocks===null||blocks===undefined)blocks=JSON.parse(JSON.stringify(DEF));
-  if(isF)home.appendChild(mk('div','mut','Editor: click dreapta (sau 3 atingeri pe telefon) ca să adaugi, muți sau ștergi. Trage de ⠿ ca să muți.'));
-  blocks.forEach((b,i)=>home.appendChild(blockEl(b,i)));
-  if(!blocks.length&&!isF)home.appendChild(mk('div','mut','Nimic aici încă.'));
+function renderPage(k){
+  const p=P[k];p.el.innerHTML='';
+  if(p.b==null)p.b=k==='home'?JSON.parse(JSON.stringify(DEF)):[];
+  if(isF)p.el.appendChild(mk('div','mut',p.hint));
+  p.b.forEach((b,i)=>p.el.appendChild(blockEl(b,i)));
+  if(!p.b.length&&!isF&&k==='home')p.el.appendChild(mk('div','mut','Nimic aici încă.'));
 }
-home.addEventListener('focusout',e=>{
-  if(!isF)return;const el=e.target,blk=el.closest&&el.closest('.blk');if(!blk)return;
-  const b=blocks[+blk.dataset.i];if(!b)return;
-  if(el.dataset.t)b[el.dataset.t]=el.textContent;
-  else if(el.tagName==='TD')b.rows[+el.dataset.r][+el.dataset.c]=el.textContent;
-  save();
-});
+function renderAll(){renderPage('home');renderPage('chat')}
 
 /* meniu click dreapta / 3 atingeri */
 const ctx=$('ctx');
 function ask(msg){const u=prompt(msg+' (trebuie să înceapă cu https://)');return u&&u.startsWith('https://')?u:null}
-function addBlock(t,at){
-  const b={type:t,text:t==='title'?'Titlu nou':t==='text'?'Text nou':t==='button'?'Buton':t==='card'?'Scrie aici...':''};if(t==='card')b.title='Fereastră nouă';
+function addBlock(k,t,at){
+  const b={type:t,text:t==='title'?'Titlu nou':t==='text'?'Text nou':t==='button'?'Buton':t==='card'?'Scrie aici...':''};
+  if(t==='card')b.title='Fereastră nouă';
   if(t==='image'){const u=ask('Adresa imaginii');if(!u)return;b.url=u}
   if(t==='button'){const u=ask('Adresa la care duce butonul');if(!u)return;b.url=u}
   if(t==='table')b.rows=[['Coloana 1','Coloana 2','Coloana 3'],['','',''],['','','']];
-  blocks.splice(at,0,b);save();renderHome();
+  P[k].b.splice(at,0,b);save(k);renderPage(k);
 }
-function move(i,d){const j=i+d;if(j<0||j>=blocks.length)return;const [m]=blocks.splice(i,1);blocks.splice(j,0,m);save();renderHome()}
-function openMenu(x,y,i){
-  const at=i===null?blocks.length:i+1,items=[];
-  [['card','Fereastră'],['title','Titlu'],['text','Text'],['table','Tabel'],['image','Imagine'],['button','Buton'],['line','Linie']].forEach(([t,l])=>items.push(['➕ '+l,()=>addBlock(t,at)]));
+function move(k,i,d){const a=P[k].b,j=i+d;if(j<0||j>=a.length)return;const [m]=a.splice(i,1);a.splice(j,0,m);save(k);renderPage(k)}
+function openMenu(k,x,y,i){
+  const a=P[k].b,at=i===null?a.length:i+1,items=[],done=()=>{save(k);renderPage(k)};
+  [['card','Fereastră'],['title','Titlu'],['text','Text'],['table','Tabel'],['image','Imagine'],['button','Buton'],['line','Linie']].forEach(([t,l])=>items.push(['➕ '+l,()=>addBlock(k,t,at)]));
   if(i!==null){
-    const b=blocks[i];items.push(null);
+    const b=a[i];items.push(null);
     if(b.type==='table'){
       const w=b.rows[0].length;
-      items.push(['+ Rând',()=>{b.rows.push(Array(w).fill(''));save();renderHome()}]);
-      items.push(['+ Coloană',()=>{if(w<8){b.rows.forEach(r=>r.push(''));save();renderHome()}}]);
-      items.push(['− Rând',()=>{if(b.rows.length>1){b.rows.pop();save();renderHome()}}]);
-      items.push(['− Coloană',()=>{if(w>1){b.rows.forEach(r=>r.pop());save();renderHome()}}]);
+      items.push(['+ Rând',()=>{b.rows.push(Array(w).fill(''));done()}]);
+      items.push(['+ Coloană',()=>{if(w<8){b.rows.forEach(r=>r.push(''));done()}}]);
+      items.push(['− Rând',()=>{if(b.rows.length>1){b.rows.pop();done()}}]);
+      items.push(['− Coloană',()=>{if(w>1){b.rows.forEach(r=>r.pop());done()}}]);
     }
-    if(b.type==='image'||b.type==='button')items.push(['🔗 Schimbă adresa',()=>{const u=ask('Adresa nouă');if(u){b.url=u;save();renderHome()}}]);
-    items.push(['↑ Mută sus',()=>move(i,-1)]);items.push(['↓ Mută jos',()=>move(i,1)]);
-    items.push(['🗑 Șterge blocul',()=>{blocks.splice(i,1);save();renderHome()}]);
+    if(b.type==='image'||b.type==='button')items.push(['🔗 Schimbă adresa',()=>{const u=ask('Adresa nouă');if(u){b.url=u;done()}}]);
+    items.push(['↑ Mută sus',()=>move(k,i,-1)]);items.push(['↓ Mută jos',()=>move(k,i,1)]);
+    items.push(['🗑 Șterge blocul',()=>{a.splice(i,1);done()}]);
   }
   ctx.innerHTML='';
-  items.forEach(it=>{if(!it){ctx.appendChild(mk('hr'));return}const b=mk('button','',it[0]);b.onclick=()=>{ctx.classList.add('hidden');it[1]()};ctx.appendChild(b)});
+  items.forEach(it=>{if(!it){ctx.appendChild(mk('hr'));return}const bt=mk('button','',it[0]);bt.onclick=()=>{ctx.classList.add('hidden');it[1]()};ctx.appendChild(bt)});
   ctx.classList.remove('hidden');
   ctx.style.left=Math.max(6,Math.min(x,innerWidth-ctx.offsetWidth-6))+'px';
   ctx.style.top=Math.max(6,Math.min(y,innerHeight-ctx.offsetHeight-6))+'px';
 }
 const hit=e=>{const b=e.target.closest&&e.target.closest('.blk');return b?+b.dataset.i:null};
-home.addEventListener('contextmenu',e=>{if(!isF)return;e.preventDefault();openMenu(e.clientX,e.clientY,hit(e))});
-let taps=[];
-home.addEventListener('pointerup',e=>{
-  if(!isF||e.pointerType!=='touch'||drag)return;
-  const n=Date.now();taps=taps.filter(t=>n-t<700);taps.push(n);
-  if(taps.length>=3){taps=[];openMenu(e.clientX,e.clientY,hit(e))}
-});
+let taps=[],drag=null,dk=null,over=null,after=false;
+for(const k in P){
+  const el=P[k].el;
+  el.addEventListener('focusout',e=>{
+    if(!isF)return;const t=e.target,blk=t.closest&&t.closest('.blk');if(!blk)return;
+    const b=P[k].b[+blk.dataset.i];if(!b)return;
+    if(t.dataset.t)b[t.dataset.t]=t.textContent;
+    else if(t.tagName==='TD')b.rows[+t.dataset.r][+t.dataset.c]=t.textContent;
+    save(k);
+  });
+  el.addEventListener('contextmenu',e=>{if(!isF)return;e.preventDefault();openMenu(k,e.clientX,e.clientY,hit(e))});
+  el.addEventListener('pointerup',e=>{
+    if(!isF||e.pointerType!=='touch'||drag)return;
+    const n=Date.now();taps=taps.filter(t=>n-t<700);taps.push(n);
+    if(taps.length>=3){taps=[];openMenu(k,e.clientX,e.clientY,hit(e))}
+  });
+  el.addEventListener('pointerdown',e=>{const g=e.target.closest&&e.target.closest('.grip');if(!g||!isF)return;e.preventDefault();drag=g.closest('.blk');dk=k;drag.classList.add('drag')});
+}
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('#ctx'))ctx.classList.add('hidden')});
-
-/* mutare prin tragere (mouse si deget) */
-let drag=null,over=null,after=false;
-home.addEventListener('pointerdown',e=>{const g=e.target.closest&&e.target.closest('.grip');if(!g||!isF)return;e.preventDefault();drag=g.closest('.blk');drag.classList.add('drag')});
 document.addEventListener('pointermove',e=>{
   if(!drag)return;
   const o=document.elementFromPoint(e.clientX,e.clientY),t=o&&o.closest&&o.closest('.blk');
-  home.querySelectorAll('.over-t,.over-b').forEach(x=>x.classList.remove('over-t','over-b'));over=null;
-  if(t&&t!==drag){const r=t.getBoundingClientRect();after=e.clientY>r.top+r.height/2;t.classList.add(after?'over-b':'over-t');over=t}
+  P[dk].el.querySelectorAll('.over-t,.over-b').forEach(x=>x.classList.remove('over-t','over-b'));over=null;
+  if(t&&t!==drag&&t.parentElement===P[dk].el){const r=t.getBoundingClientRect();after=e.clientY>r.top+r.height/2;t.classList.add(after?'over-b':'over-t');over=t}
 });
 function endDrag(){
-  if(!drag)return;const from=+drag.dataset.i;
-  if(over){let to=+over.dataset.i+(after?1:0);const [m]=blocks.splice(from,1);if(from<to)to--;blocks.splice(to,0,m);save()}
-  drag=null;over=null;renderHome();
+  if(!drag)return;const k=dk,a=P[k].b,from=+drag.dataset.i;
+  if(over){let to=+over.dataset.i+(after?1:0);const [m]=a.splice(from,1);if(from<to)to--;a.splice(to,0,m);save(k)}
+  drag=null;over=null;renderPage(k);
 }
 document.addEventListener('pointerup',endDrag);document.addEventListener('pointercancel',endDrag);
 
